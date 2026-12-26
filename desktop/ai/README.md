@@ -96,8 +96,8 @@ Effort decides whether the model thinks before it answers, how long an answer ma
 low (short answers, 3 steps), medium (the default) and high (thinks first, 8 steps, several times slower).
 
 A model from the list is downloaded only when the user asks, is pinned by its SHA-256, and goes to
-`~/.local/share/valcon-ai/models/`. The download is the only part of the assistant that uses the network; the
-model server still runs without it. A user's own file runs in the same sandbox.
+`~/.local/share/valcon-ai/models/`. Besides scans, which each need a yes, the download is
+the only part of the assistant that uses the network; the model server still runs without it. A user's own file runs in the same sandbox.
 
 ## The graphics card
 

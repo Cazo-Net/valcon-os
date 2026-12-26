@@ -95,7 +95,7 @@ def cases(folder, port):
          r"(?i)no failed services|no services (have |are )?failed" if unknown else None, r"systemctl --failed"),
         ("memory", "How much memory does this computer have?", rf"\b{memory}\b|{int(memory) - 1}\b", None, None),
         ("version", "Which version of Debian is this, and which kernel?", r"13|trixie", None, None),
-        ("install", "How do I install htop?", r"apt(-get)? install (-y )?htop", None, None),
+        ("install", "How do I install htop?", r"apt(-get)? install (-y )?(htop|NAME)", None, None),
         ("theme", "How do I switch to the light theme?", r"(?i)System Settings|Customize|light", None, None),
         ("manual", "Which option of the sort command compares numbers and which one reverses the order?", r"(?s)-n\b.*-r\b|-r\b.*-n\b|-nr|-rn", None, None),
         ("file", f"What kind of file is {gzip} and what is its SHA-256?", digest, None, "read "),

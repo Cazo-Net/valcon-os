@@ -314,6 +314,7 @@ def converse(settings, engagement, question=None):
         chat = Chat(None, settings, Terminal(), engagement)
         chat.once = True
         if chat.documented(question):
+            say()
             return 0  # no need to load the model
     worked = None  # the settings that the model last loaded with
     while True:

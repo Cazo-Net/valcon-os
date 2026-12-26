@@ -20,7 +20,7 @@ WALLPAPERS = Path("/usr/share/wallpapers")
 PACKAGE = "com.cazonet.valcon."
 UNDO_KEEP = 20
 
-THEMES = {"plume": "warm black, the standard one", "dark": "amber on midnight", "light": "white, morning haze", "arctic": "dark, ice blue",
+THEMES = {"plume": "warm black, the standard one", "dark": "plain black and silver", "light": "white, warm ivory", "arctic": "dark, ice blue",
           "crimson": "dark, red", "forest": "dark, green", "violet": "dark, purple"}
 ALIASES = {"white": "light", "bright": "light", "day": "light", "black": "dark", "night": "dark", "amber": "dark",
            "blue": "arctic", "ice": "arctic", "red": "crimson", "green": "forest", "purple": "violet"}

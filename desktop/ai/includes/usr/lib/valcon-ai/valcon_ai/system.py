@@ -57,6 +57,8 @@ def commands(topic, name=""):
         return TOPICS[topic][1]
     if topic not in ONE:
         return TOPICS[topic][1]  # a name the topic has no use for is left out, not refused
+    if "/" in name:  # the small model asks for a file's facts here too, and finds the right function only when told
+        raise ValueError(f"{name} is a file, not a service or package. read_file gives a file's type, size and SHA-256")
     if not UNIT.match(name):
         raise ValueError(f"{name!r} is not a valid name")
     return [[a.replace("{name}", name) for a in c] for c in ONE[topic]]
