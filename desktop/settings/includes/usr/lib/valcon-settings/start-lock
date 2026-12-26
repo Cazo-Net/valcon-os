@@ -21,6 +21,7 @@ import subprocess
 import sys
 
 LOCK = pathlib.Path("/etc/valcon-start/lock")       # /etc/grub.d/46_valcon-lock reads it
+UNDO = pathlib.Path("/usr/bin/valcon-undo")
 MENU = pathlib.Path("/boot/grub/grub.cfg")
 NAME = "1"
 ROUNDS = 10000
@@ -64,6 +65,11 @@ def make_menu():
     return done.returncode == 0
 
 
+def earlier_menus():
+    """The menus of the earlier systems get the same lock. Else going back to one would open the menu."""
+    return not UNDO.exists() or subprocess.run([UNDO, "lock-menus"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL).returncode == 0
+
+
 def turn(on):
     before = LOCK.read_text() if LOCK.exists() else None
     code = f"{secrets.randbelow(10 ** 12):012}" if on else None
@@ -71,7 +77,7 @@ def turn(on):
         write(hashed(code) + "\n")
     else:
         LOCK.unlink(missing_ok=True)
-    if make_menu() and locked(MENU.read_text(errors="replace")) == on:
+    if make_menu() and locked(MENU.read_text(errors="replace")) == on and (earlier_menus() or not on):
         os.sync()
         return code
     # The menu that was there works, so go back to it.
@@ -80,6 +86,7 @@ def turn(on):
     else:
         write(before)
     make_menu()
+    earlier_menus()
     raise SystemExit("The start menu could not be changed. It is as it was before.")
 
 

@@ -285,7 +285,8 @@ class VM(install_test.VM):
 
 
 def locked(vm, check):
-    """Lock the start menu, try to change an entry, and let a start fail."""
+    """Lock the start menu, try to change an entry, let a start fail, and go back to before the lock."""
+    vm.sh("valcon-undo save open")
     rc, code = vm.sh("/usr/lib/valcon-settings/start-lock on")
     check("The start menu locks, and gives a code of 12 digits", rc == 0 and re.fullmatch(r"\d{12}", code), code)
     vm.sh("valcon-undo save works; update-grub")
@@ -335,6 +336,19 @@ def locked(vm, check):
     vm.wait_agent()
     rc, out = vm.sh("cat /var/lib/valcon-undo/last.json; ls /etc/valcon-start/lock; grep -c 'password_pbkdf2 1' /boot/grub/grub.cfg")
     check("Going back repairs it without the code, and the menu stays locked", rc == 0 and '"ok": true' in out and out.endswith("1"), out)
+    vm.settled()
+
+    before = "n=$(valcon-undo list | awk '/ open / {print $1}'); "
+    rc, out = vm.sh(before + "grep -c 'password_pbkdf2 1' /boot/valcon-undo/$n/grub.cfg; valcon-undo back $n")
+    check("The menu of a system from before the lock got the lock too", rc == 0 and out.startswith("1"), out)
+    vm.restart()
+    vm.wait_up()
+    lock = "cat /etc/valcon-start/lock; grep -o 'grub.pbkdf2.*' /boot/grub/grub.cfg"
+    rc, out = vm.sh("grep -c '\"ok\": true' /var/lib/valcon-undo/last.json; " + lock)
+    lines = out.split()
+    check("Going back to before the lock keeps it", rc == 0 and len(lines) == 3 and lines[1] == lines[2], out)
+    rc, out = vm.sh("update-grub 2>/dev/null; " + lock)
+    check("And a new menu there has it as well", rc == 0 and out.split()[-2:] == lines[1:], out)
     vm.settled()
     vm.sh("for n in $(valcon-undo list | awk '{print $1}'); do valcon-undo delete $n; done")
 

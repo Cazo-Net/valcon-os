@@ -384,7 +384,7 @@ class Hub:
         """What to do with a picked file. ("run", side, key, name, words) starts it without a question, ("client", folder) opens a client's
         workspace, and ("unpack",) is for an archive. ("ask",) is for all that a person has to decide or do first, which the page for an opened
         file puts into words: the store has the app itself, a package wants the password, a game is protected against cheating, files that it
-        needs lie where it may not look. guard: what Gaming said about it, if it was asked already."""
+        needs lie where it may not look, it says that it is a newer version of an app that is here. guard: what Gaming said about it, if it was asked already."""
         packed = archive.is_one(path)
         if (packed or ways_to_run.look(path) or path.lower().endswith(ENDINGS)) and (of := ways_to_run.client(path)):
             return "client", of
@@ -416,8 +416,8 @@ class Hub:
             return ("ask",)
         if part and not sees:
             return ("ask",)
-        if old:   # a newer installer of an app that is here: it keeps its settings
-            return "run", "windows", old.key, old.name, ["open", "--key", key, "--update", old.key, *sees, path]
+        if old:   # it calls itself like an app that is here. Any file can, and as an update it would get all that the app keeps
+            return ("ask",)
         return "run", "windows", app.key, name, ["open", "--key", key, *sees, path]
 
     def sees(self, path, part):

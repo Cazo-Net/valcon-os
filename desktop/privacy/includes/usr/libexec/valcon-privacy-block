@@ -42,11 +42,20 @@ def devices():
     return sorted(n for n in found if n != TUNNEL and re.fullmatch(r"[\w.@:-]+", n))
 
 
+def plain(address):
+    """An address that the rules may name. Python takes any words after a "%" as the network device of an address,
+    and whoever adds a VPN chooses them. nft would read them as more rules, or as a file to show."""
+    ip = ipaddress.ip_address(address)
+    if getattr(ip, "scope_id", None):
+        raise ValueError(f"{address!r} is more than an address")
+    return ip
+
+
 def rules(endpoints, names):
     allowed = ["udp sport 68 udp dport 67", "udp sport 546 udp dport 547",  # DHCP
                "icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert, mld2-listener-report }"]
     for address, port, protocol in endpoints:
-        ip = ipaddress.ip_address(address)
+        ip = plain(address)
         allowed.append(f"{'ip' if ip.version == 4 else 'ip6'} daddr {ip} {'tcp' if protocol == 'tcp' else 'udp'} dport {int(port)}")
     allowed = "\n".join(f"\t\t{a} accept" for a in allowed)
     text = f"""table inet {TABLE}
@@ -163,7 +172,7 @@ def endpoints(uuid):
         raise SystemExit("That VPN is not one of the privacy switch.")
     found = vpn.servers(connection)
     try:
-        return [[str(ipaddress.ip_address(host)), port, protocol] for host, port, protocol in found]
+        return [[str(plain(host)), port, protocol] for host, port, protocol in found]
     except ValueError:
         raise SystemExit("The address of the VPN server is not known yet.")
 

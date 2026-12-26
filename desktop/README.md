@@ -401,7 +401,9 @@ and a start that fails restarts the computer.
 
 - It stops someone at the keyboard, not someone who starts another system from a USB stick or takes the disk out.
 - The way back in with `valcon.security=off` is typed in the start menu, so with the lock it needs the code too.
-- Going back to before the lock was turned on also turns it off.
+- Going back to before the lock was turned on keeps it: `valcon-undo` puts the lock of now into the menus of the
+  earlier systems. In a system from before Valcon could do that, the lock stays only until its start menu is made
+  again, for example by an update of Linux. Turn it off and on there.
 
 `settings/tests/test_start_lock.py` looks at the files, `tests/undo_test.py --locked` tries it in virtual machines.
 

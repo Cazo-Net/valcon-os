@@ -641,7 +641,8 @@ class Window(hub.Hub, QMainWindow):
             if old:
                 way(f"Update {old.name}", "open", "--update", old.key, *sees, path, main=not better, of=old)
                 way("Install it separately", "open", *sees, path)
-                says.append(f"You have {old.name} already. An update keeps its settings.{needs}")
+                says.append(f"It calls itself a version of {old.name}, which you have. An update keeps its settings, and can see all that {old.name} keeps, "
+                            f"such as your sign-in. So only update with a file from its makers.{needs}")
             else:
                 words, here = ("Run the Windows version", "The Windows version may run here too.") if better else ("Run it", "The program itself may run here.")
                 way(words, "open", *sees, path, main=not better)
