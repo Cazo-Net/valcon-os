@@ -40,7 +40,7 @@ counter. The page also lists all games with a **Play** button, and adds others: 
   first, then the menu's category. A program without a menu entry counts as a game if it fills the screen and uses what
   games are made with, such as Unity, SDL or Steam's library, or if it is a Windows program.
 - **Games from Matjon's hub.** What starts them has found out what they are, so game mode comes also with one that stays in a window. It ends when
-  all that was started with the game has ended.
+  all that was started with the game has ended. **Not a game** holds for these too, also when one fills the screen.
 - **Mistakes** are corrected with **Not a game** in the list, or by choosing the app under **Add a game**. A game that is in
   no menu and stays in a small window is not noticed by itself.
 - A game that was added as a file runs like any other program, so it can open the user's files. The frame limit works only in games

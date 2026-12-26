@@ -384,14 +384,15 @@ def run(app):
             raise Problem("This app is not here any more. Open its file again.")
         app.steps.say("starting")
         door, caught = None, threading.Event()
+        card = launch.faster_card() if launch.is_game(app.entry.stem, app.known.get("game")) else {}
         if everything:
             root = app.place / "app/squashfs-root"
-            process = subprocess.Popen(["/usr/bin/python3", "-I", seal.INSIDE, "run", root / "AppRun"], env={**os.environ, "APPDIR": str(root)},
+            process = subprocess.Popen(["/usr/bin/python3", "-I", seal.INSIDE, "run", root / "AppRun"], env={**os.environ, **card, "APPDIR": str(root)},
                                        cwd=pathlib.Path.home(), start_new_session=not terminal, **ways)
         else:
             door, python = Door(app.place), app.place / "python"
             command = seal.command(app.place / "app", ["/usr/bin/python3", "-I", seal.INSIDE, "run", f"{seal.APP}/squashfs-root/AppRun"], new_home(app),
-                                   seal.folder(app.place / "tmp"), seal.folder(FILES), door.path, python if python.is_dir() else None, terminal=terminal)
+                                   seal.folder(app.place / "tmp"), seal.folder(FILES), door.path, python if python.is_dir() else None, terminal=terminal, card=card)
             process = seal.start(command, **ways)
 
             def trapped():

@@ -364,6 +364,15 @@ class TestApps(Base):
                 self.assertEqual(apps.open_file(self.file(f"{name}.AppImage", appimage(RUN + "time.sleep(3)\n", extra))), 0, self.told)
         self.assertEqual(asked, [("valcon-game-check", "bwrap\n", True)])
 
+    def test_a_game_gets_the_faster_graphics_card(self):
+        run = RUN + "(home / 'Apps/card').write_text(os.environ.get('DRI_PRIME', 'none'))\n"
+        says = "(root / 'good.desktop').write_text('[Desktop Entry]\\nName=Good\\nCategories=Game;\\n')"
+        with mock.patch.object(launch, "faster_card", return_value={"DRI_PRIME": "pci-1"}), mock.patch.object(launch, "start_unit"):
+            for name, extra, card in (("tool", "", "none"), ("game", says, "pci-1")):
+                for everything in (False, True):
+                    self.assertEqual(apps.open_file(self.file(f"{name}.AppImage", appimage(run, extra)), everything), 0, self.told)
+                    self.assertEqual((apps.FILES / "card").read_text(), card)
+
     def test_only_the_file_that_was_shown(self):
         path = self.file("a.AppImage", appimage(RUN))
         with self.assertRaisesRegex(Problem, "has changed"):

@@ -17,6 +17,8 @@ from valcon_apps.launch import start_unit
 # What games are made with. A video player or a browser has a menu entry, so it was told apart before this is asked.
 ENGINES = re.compile(r"/(UnityPlayer|libSDL[23]?-|libSDL[23]\.|libsteam_api|libEOSSDK|libopenal|libfmod|libbass|libglfw|liballegro|libmonosgen|libGameAssembly|GameAssembly)")
 STEAM = "app-flatpak-com.valvesoftware.Steam-"
+# The folder of a program from Matjon's hub. What started it and the seal around it have this among their words.
+HUB = re.compile(r"/valcon-(windows|linux)/apps/([0-9a-f]{24})/")
 
 
 def read(process, name):
@@ -33,9 +35,27 @@ def program(process):
         return ""
 
 
+def from_the_hub(process):
+    """The names in the Start menu of the program from Matjon's hub that this process belongs to. Its window has another name, and its
+    file is one inside the seal, so what started it is asked."""
+    for _ in range(50):
+        if found := HUB.search(read(process, "cmdline")):
+            return sorted(path.stem for path in library.MENU.glob(f"valcon-{found[1]}-{found[2]}*.desktop"))
+        above = read(process, "stat").rpartition(")")[2].split()  # its own name can have spaces and brackets
+        if len(above) < 2 or int(above[1]) <= 1:
+            break
+        process = int(above[1])
+    return []
+
+
 def is_game(process, app):
     if STEAM in read(process, "cgroup"):
         return False  # Valcon asks Steam itself, which knows it a little earlier
+    if not library.entry(app) and (hub := from_the_hub(process)):
+        if said := [answer for name in hub if (answer := library.chosen(name)) is not None]:
+            return any(said)
+        # An AppImage says itself if it is a game. A program for Windows doesn't, and it fills the screen, or it would not be here.
+        return hub[0].startswith("valcon-windows-") or library.is_game(library.entry(hub[0]))
     if not library.entry(app):
         app = library.started_by(read(process, "cmdline").partition("\0")[0])
     if app in library.LAUNCHERS:

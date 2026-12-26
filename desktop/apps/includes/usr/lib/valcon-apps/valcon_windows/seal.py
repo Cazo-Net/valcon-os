@@ -161,12 +161,12 @@ def controllers():
     return ["--symlink", NOTE, "/run/host/container-manager", *(word for path in shown for word in ("--dev-bind-try", path, path))]
 
 
-def command(support, home, argv, shared=None, files=(), folder=None, changes=None, fixed=False, screen=False, net=None, door=None):
+def command(support, home, argv, shared=None, files=(), folder=None, changes=None, fixed=False, screen=False, net=None, door=None, card=None):
     """The command that runs argv behind the seal.
 
     home is this program's own home folder. files are shown alone, or everything in folder is. What the program writes into that folder
     goes to changes, or is forgotten, but never into the user's folder. fixed: it can't write there at all. net is the folder with Microsoft's .NET.
-    What it writes to the door is a wish to open a web page.
+    What it writes to the door is a wish to open a web page. card is what launch.faster_card() says, for a game.
     """
     bwrap = shutil.which("bwrap", path="/usr/bin:/bin")
     if not bwrap:
@@ -199,6 +199,7 @@ def command(support, home, argv, shared=None, files=(), folder=None, changes=Non
             args += ["--ro-bind", str(file), f"{FILE}/{pathlib.Path(file).name}"]
     if screen:
         args += ["--share-net"]
+        environment |= card or {}
         for device in ("dri", "ntsync", "nvidiactl", "nvidia-modeset", *(f"nvidia{n}" for n in range(4))):
             args += ["--dev-bind-try", f"/dev/{device}", f"/dev/{device}"]
         for part in ("bus", "class", "dev", "devices"):  # where graphics drivers look up the card

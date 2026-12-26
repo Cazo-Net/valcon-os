@@ -277,7 +277,7 @@ A faster processor or graphics card shortens it; nothing else does.
 
 ## A game runs on the wrong GPU on my laptop
 Keywords: wrong gpu, integrated graphics, discrete gpu, prime, optimus, hybrid graphics, dri_prime, game on intel not nvidia, nvidia offload, laptop two cards, igpu, render offload
-On a laptop with two cards, Valcon already starts Steam, Heroic and Blender on the discrete card, as long as both drivers are installed. Open **Graphics** to check the card has its driver.
+On a laptop with two cards, Valcon already starts Steam, Heroic, Blender and the games from Matjon's hub on the discrete card, as long as both drivers are installed. Open **Graphics** to check the card has its driver.
 If one game still uses the wrong card, force it with a launch option in Steam (right-click the game, **Properties**): for NVIDIA, `__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia %command%`; for AMD or Intel, `DRI_PRIME=1 %command%`.
 Valcon has no button to pick the card by hand.
 
