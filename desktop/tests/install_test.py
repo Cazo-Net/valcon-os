@@ -5,6 +5,7 @@ Uses the installer the way a person does: it reads the screen with OCR, clicks a
 The target is a new virtual disk, a file in --work; no real disk is attached. Checks run
 through the QEMU guest agent, so nothing on the installed system is changed for them.
 Needs tesseract and Pillow, and gdisk, mtools, ntfs-3g and xorriso for --windows. Results go to tests/results/install-<name>/.
+image_test.py runs this and desktop_test.py, and makes one report.
 """
 import argparse, base64, hashlib, io, json, os, pathlib, shutil, struct, subprocess, sys, time
 
@@ -571,8 +572,10 @@ def main():
     p.add_argument("--apt-proxy", help="HTTP proxy for apt, as seen from the virtual machine")
     p.add_argument("--cpus", type=int, default=min(4, os.cpu_count() or 1))
     p.add_argument("--skip-install", action="store_true", help="check the disk of an earlier run")
+    p.add_argument("--first-start", action="store_true", help="stop after the first start from the disk, before the updates")
+    p.add_argument("--results", type=pathlib.Path, help="default: results/install-<name>/ beside this file")
     a = p.parse_args()
-    results = pathlib.Path(__file__).resolve().parent / "results" / f"install-{a.name}"
+    results = (a.results or pathlib.Path(__file__).resolve().parent / "results" / f"install-{a.name}").resolve()
     results.mkdir(parents=True, exist_ok=True)
     a.work.mkdir(parents=True, exist_ok=True)
     a.disk, a.vars = a.work / "disk.qcow2", a.work / "vars.fd"
@@ -672,6 +675,11 @@ def main():
         check("The newest Linux runs, and the start menu offers the older one",
               out.split()[0].startswith("7.") and out.count("~bpo13") == 2 and "vmlinuz-6.12." in out and out.endswith("\n0"), out.replace("\n", "; "))
 
+        if a.first_start:
+            stop(vm)
+            check("It shuts down", vm.proc.returncode == 0)
+            raise Finished
+
         # Updates: install a package, rebuild what kernel and GRUB updates rebuild, restart.
         proxy = f"-o Acquire::http::Proxy={a.apt_proxy}" if a.apt_proxy else ""
         rc, out = vm.sh(f"apt-get {proxy} update 2>&1 | tail -4", timeout=900)
@@ -764,7 +772,7 @@ def main():
         if vm and vm.proc.poll() is None:
             vm.proc.kill()
     (results / "results.json").write_text(json.dumps({
-        "iso": a.iso.name, "version": VERSION, "firmware": a.firmware, "encrypted": a.encrypt, "beside_windows": a.windows, "keyboard": a.layout,
+        "iso": a.iso.name, "version": VERSION, "firmware": a.firmware, "encrypted": a.encrypt, "beside_windows": a.windows, "first_start_only": a.first_start, "keyboard": a.layout,
         "accelerator": "kvm" if KVM else "tcg (no KVM)", "seconds": round(time.time() - started), "checks": checks}, indent=2) + "\n")
     failed = [c for c in checks if not c["passed"]]
     print(f"{len(checks) - len(failed)} of {len(checks)} checks passed")
