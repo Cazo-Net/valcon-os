@@ -189,6 +189,18 @@ class TestWindows(unittest.TestCase):
         for file in ("setup.exe", "installer.exe", ".exe", "", "x.exe", "LINE Setup.exe", "a" * 250 + ".exe", "\udcff<b>.exe"):
             self.assertEqual(self.match("/x/" + file)[0], "", file)
 
+    def test_joined_installer_names(self):
+        for file in ("discordsetup.exe", "DISCORDSETUP.EXE", "discordsetup (1).exe", "discordinstaller-x64.msi"):
+            with self.subTest(file=file):
+                self.assertEqual(self.match("/x/" + file), self.match("/x/DiscordSetup.exe"))
+        self.assertEqual(self.match("/x/firefoxsetup.exe")[:2], ("same", "Firefox"))
+        for file in ("discordsetup-bot.exe", "discordsetuphelper.exe", "discordsetup.deb"):
+            self.assertNotEqual(self.match("/x/" + file)[0], "same", file)
+        catalog_apps = self.APPS + [("other", "DiscordSetup")]
+        self.assertEqual(windows.match("/x/discordsetup.exe", catalog_apps, catalog.picks())[2], ["other"])
+        with mock.patch.object(windows, "product", return_value="Krita"):
+            self.assertEqual(self.match("/x/discordsetup.exe")[:2], ("same", "Krita"))
+
     def test_known(self):
         for file, title in {"npp.8.7.Installer.x64.exe": "Notepad++", "7z2409-x64.exe": "The 7-Zip window", "iTunes64Setup.exe": "iTunes", "ccsetup631.exe": "CCleaner",
                             "winamp592_10042_final_full_en-us.exe": "This player", "CrystalDiskInfo9_5_0.exe": "CrystalDiskInfo", "Install VALORANT.exe": "VALORANT",
