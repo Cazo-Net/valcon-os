@@ -7,14 +7,18 @@ QEMU's own, because Linux's driver for VMware's graphics doesn't work with QEMU'
 them. It can't show that those programs accept the settings either; for VirtualBox,
 VBoxManage opens the machine first, where it is installed. No real disk is attached. Needs
 tesseract and Pillow.
-Results go to tests/results/vm-<machine>/.
+Results go to tests/results/vm-<machine>/, or to a new directory with --results.
+For a release candidate use --require-checksum and keep each run in its own
+results directory. Compare the recorded archive and source ISO hashes against
+the candidate. Both "complete" and "passed" must be true.
 """
-import argparse, json, pathlib, shutil, subprocess, sys, time
+import argparse, contextlib, json, pathlib, shutil, subprocess, sys, time
 
 from PIL import Image, ImageStat
 
 from desktop_test import KVM, TOP, VERSION
 from install_test import HEIGHT, SLOW, VM as InstallVM, WIDTH, wait_desktop
+from vm_evidence import archive_info, sha256, write_result
 
 USER, PASSWORD = "robin", "zy-1"  # short: the owner may choose any
 DEVICES = {
@@ -44,10 +48,16 @@ class VM(InstallVM):
             "-qmp", f"unix:{q},server=on,wait=off", "-device", "virtio-serial",
             "-chardev", f"socket,path={g},server=on,wait=off,id=ga",
             "-device", "virtserialport,chardev=ga,name=org.qemu.guest_agent.0"])
-        self.qmp_file = self.connect(str(q)).makefile("rw")
-        self.qmp_file.readline()
-        self.qmp("qmp_capabilities")
-        self.agent = self.connect(str(g))
+        try:
+            self.qmp_file = self.connect(str(q)).makefile("rw")
+            self.qmp_file.readline()
+            self.qmp("qmp_capabilities")
+            self.agent = self.connect(str(g))
+        except BaseException:
+            if self.proc.poll() is None:
+                self.proc.kill()
+            self.proc.wait()
+            raise
 
     def click(self, x, y):
         super().click(x * WIDTH / SCREEN[0], y * HEIGHT / SCREEN[1])  # this screen is smaller
@@ -82,12 +92,28 @@ def main():
     p.add_argument("--no-encrypt", dest="encrypt", action="store_false", help="leave encryption off in the setup")
     p.add_argument("--power-cut", action="store_true", help="switch the machine off while its disk is encrypted")
     p.add_argument("--work", type=pathlib.Path, required=True, help="new folder for the virtual disk")
+    p.add_argument("--results", type=pathlib.Path, help="new folder for this run's results and screenshots")
+    p.add_argument("--require-checksum", action="store_true", help="refuse an archive without its .sha256")
     a = p.parse_args()
     package = a.file or TOP / f"output-desktop/valcon-{VERSION}-{a.machine}.zip"
-    results = pathlib.Path(__file__).resolve().parent / f"results/vm-{a.machine}{'' if a.encrypt else '-plain'}{'-power-cut' if a.power_cut else ''}"
-    results.mkdir(parents=True, exist_ok=True)
-    a.work.mkdir(parents=True)
+    results = a.results or pathlib.Path(__file__).resolve().parent / f"results/vm-{a.machine}{'' if a.encrypt else '-plain'}{'-power-cut' if a.power_cut else ''}"
+    results.mkdir(parents=True, exist_ok=a.results is None)
     checks = []
+    artifact, vm, complete = None, None, False
+    started = time.time()
+
+    def report():
+        write_result(results, {
+            "file": package.name, "artifact": artifact, "machine": a.machine,
+            "encrypt": a.encrypt, "power_cut": a.power_cut, "kvm": KVM,
+            "seconds": round(time.time() - started), "complete": complete,
+            "passed": complete and all(c["passed"] for c in checks),
+            "checks": checks if checks else [
+                {"check": "The test ran to the end", "passed": False, "detail": "Not completed"}],
+        })
+
+    # A previous passing result must not survive an interrupted new attempt.
+    report()
 
     def check(name, ok, detail=""):
         checks.append({"check": name, "passed": bool(ok), "detail": detail})
@@ -128,13 +154,18 @@ def main():
         vm.type(PASSWORD)
         vm.key("ret")
 
-    disk = unpack(a.machine, package, a.work)
-    started = time.time()
-    vm = VM(a.machine, disk, a.work, results)
     try:
+        artifact = archive_info(package, a.require_checksum)
+        report()
+        a.work.mkdir(parents=True)
+        disk = unpack(a.machine, package, a.work)
+        if sha256(package) != artifact["sha256"]:
+            raise ValueError("The archive changed while unpacking")
+        boot_started = time.time()
+        vm = VM(a.machine, disk, a.work, results)
         vm.wait_agent()
         vm.wait_text("Welcome to Valcon", timeout=120)
-        check("The setup opens before the desktop", True, f"{time.time() - started:.0f} s after power on")
+        check("The setup opens before the desktop", True, f"{time.time() - boot_started:.0f} s after power on")
         vm.screenshot("1-region")
         rc, out = vm.sh("getent shadow | grep -v ':[!*]'; getent passwd 1000")
         check("Nobody can log in before that", not out, out)
@@ -271,16 +302,20 @@ def main():
         vm.sh("(sleep 1; systemctl poweroff) >/dev/null 2>&1 &")
         vm.proc.wait(timeout=90 * SLOW)
         check("It shuts down", True)
-    except Exception as error:
+        complete = True
+    except (Exception, SystemExit, KeyboardInterrupt) as error:
         check("The test ran to the end", False, repr(error))
-        if vm.proc.poll() is None:
-            vm.screenshot("failed")
+        if vm is not None and vm.proc.poll() is None:
+            with contextlib.suppress(Exception):
+                vm.screenshot("failed")
     finally:
-        if vm.proc.poll() is None:
-            vm.proc.kill()
-    (results / "results.json").write_text(json.dumps(
-        {"file": package.name, "kvm": KVM, "seconds": round(time.time() - started), "checks": checks}, indent=2) + "\n")
-    sys.exit(not all(c["passed"] for c in checks))
+        try:
+            if vm is not None and vm.proc.poll() is None:
+                vm.proc.kill()
+                vm.proc.wait()
+        finally:
+            report()
+    sys.exit(not (complete and all(c["passed"] for c in checks)))
 
 
 if __name__ == "__main__":
