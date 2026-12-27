@@ -92,6 +92,15 @@ def match(path, apps, picks):
                 return ("same" if sure else "like"), " ".join(found[:n]), entry["use"]
             if name in named and len(name) > 1:
                 return ("same" if sure else "like"), named[name][0], named[name][1]
+    # A browser or mirror may lowercase DiscordSetup.exe. Only infer a missing
+    # word boundary for a Windows installer and an exact catalog name. Preserve
+    # explicit product names, known alternatives and real apps named ...Setup.
+    if tries and os.fsdecode(path).lower().endswith((".exe", ".msi")):
+        filename = words(os.path.basename(path))
+        if filename and all(w in ABOUT for w in filename[1:]):
+            joined = re.fullmatch(r"(.{3,})(?:setup|installer)", filename[0])
+            if joined and (name := flat(joined[1])) in named and name not in known:
+                return "same", named[name][0], named[name][1]
     for found in tries:
         name = flat("".join(w for w in found if w not in ABOUT))
         if len(name) > 3 and (like := [k for f, (_n, keys) in named.items() if f.startswith(name) for k in keys]):
