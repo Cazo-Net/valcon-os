@@ -41,6 +41,7 @@ the next Debian. `../common/archives/valcon-linux.pref` limits apt to them:
 | Kernel | 6.12 | 7.3 |
 | Firmware for graphics, Wi-Fi, sound | April 2025 | October 2026 |
 | Firmware for Intel's sound chips, from Debian's next version (`valcon-firmware.pref`) | January 2025 | September 2026 |
+| ALSA's tables of sound chips (`alsa-ucm-conf`), with its library | 1.2.14 | 1.2.16 |
 | thermald, which keeps Intel laptops from getting hot | 2.5.9 | 2.5.13 |
 | Mesa: the free graphics drivers for the desktop and games | 25.0 | 26.1 |
 

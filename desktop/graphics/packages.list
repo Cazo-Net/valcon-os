@@ -3,6 +3,8 @@
 mesa-vulkan-drivers
 mesa-va-drivers
 intel-media-va-driver
+# The same for videos on Intel graphics up to 2014, which the one above doesn't know
+i965-va-driver
 # Starting a program on the faster of two graphics cards
 switcheroo-control
 # What valcon-graphics needs
