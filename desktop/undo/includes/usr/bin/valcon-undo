@@ -8,6 +8,7 @@ the initramfs, before the system starts, so it also helps when Valcon no longer 
 On the disk, next to the subvolume of the system (@):
     @undo/N/root         the system as it was, read-only
     @undo/N/info.json    when it was kept, and which packages were about to change
+    @undo/room           empty space, which going back frees first, so that it also works on a full disk
 and on the boot partition, which Btrfs snapshots don't cover:
     valcon-undo/N/       the kernels and grub.cfg of that moment
 """
@@ -26,6 +27,7 @@ RUN = pathlib.Path("/run/valcon-undo")
 UPDATING = RUN / "updating"  # there while apt changes a system that was kept before
 STARTED_BY = RUN / "started-by"  # see started_by()
 KERNEL_FILES = ("vmlinuz-*", "initrd.img-*", "config-*", "System.map-*")
+ROOM = 128 << 20     # bytes that going back can count on, also when the owner's files have filled the disk
 NEWEST, DAYS = 6, 4  # how many points to keep; fewer when the disk fills up
 # Data in the system's own folders that belongs to the owner: going back leaves it as it is now.
 # keep_data() adds folders that no package knows, and what services keep in /var/lib.
@@ -297,6 +299,21 @@ def spare(found):
     return [p for p in found if p["id"] not in keep]
 
 
+def keep_room(top):
+    """Take the space that going back needs before the disk is full. The initramfs gives it back.
+
+    An update that filled the disk is a reason to go back, and Btrfs then has no place for even the smallest file.
+    """
+    file = top / "@undo/room"
+    try:
+        if full() or file.exists() and file.stat().st_size == ROOM:
+            return
+        with open(file, "wb", opener=lambda path, flags: os.open(path, flags, 0o600)) as f:
+            os.posix_fallocate(f.fileno(), 0, ROOM)
+    except OSError as error:  # the next update must still be kept
+        print(f"valcon-undo: no space could be set aside: {error}", file=sys.stderr)
+
+
 def clean(top):
     """Remove what interrupted runs left behind, and the points that are too many or don't fit."""
     def remove(name):
@@ -308,7 +325,7 @@ def clean(top):
     if (top / "@new").exists():  # going back failed, or the computer went off before it was done
         subprocess.run(["btrfs", "subvolume", "delete", "-c", "-R", str(top / "@new")], stdout=subprocess.DEVNULL)
     found, wanted = points(top), planned()
-    names = {f.name for folder in (top / "@undo", SAVED) if folder.exists() for f in folder.iterdir()}
+    names = {f.name for folder in (top / "@undo", SAVED) if folder.exists() for f in folder.iterdir()} - {"room"}
     for name in names - {str(p["id"]) for p in found}:
         remove(name)
     for p in spare(found):
@@ -325,6 +342,7 @@ def clean(top):
                 run("btrfs", "subvolume", "sync", str(top), timeout=60)
             except subprocess.TimeoutExpired:
                 break
+    keep_room(top)
     return found
 
 
@@ -704,10 +722,14 @@ def after_undo():
                     delete(top, int(number))
             write_menu(points(top))
             report["title"] = next((title(p) for p in points(top) if str(p["id"]) == result["point"]), "")
-    STATE.mkdir(exist_ok=True)
-    write(STATE / "last.json", json.dumps(report))
-    tell_grub("unset", "valcon_updating")
     RUN.mkdir(exist_ok=True)
+    write(RUN / "last.json", json.dumps(report))    # for tell(), which has to work on a full disk too
+    try:
+        STATE.mkdir(exist_ok=True)
+        write(STATE / "last.json", json.dumps(report))
+    except OSError as error:
+        print(f"last.json: {error}", file=sys.stderr)
+    tell_grub("unset", "valcon_updating")
     (RUN / "result").write_text(text)
     forget_note()
 
@@ -734,7 +756,7 @@ def started():
 
 def tell():
     """Show the owner what happened, once they are logged in."""
-    report = json.loads((STATE / "last.json").read_text())
+    report = json.loads((RUN / "last.json").read_text())
     notify = ("notify-send", "-a", "Valcon", "-t", "0")  # it stays until it is closed
     parts = {"keep_accounts": "accounts and passwords", "keep_data": "connections and other data of yours",
              "keep_closed": "whether the firewall and SSH are on", "block_updates": "the block on the undone updates"}

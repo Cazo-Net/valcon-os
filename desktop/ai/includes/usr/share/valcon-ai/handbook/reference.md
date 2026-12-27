@@ -101,7 +101,7 @@ Meta is the Windows key. Meta+/ shows this list on your computer, with a search,
 ### Games
 - Right-Shift+F12: Show or hide the frame counter
 ## The start menu
-Tap F4 from the moment you switch the computer on, on some laptops together with Fn. With M in place of F4, Valcon shows its messages while it starts.
+Tap F4 from the moment you switch the computer on, on some laptops together with Fn. From a stick, M in place of F4 shows Valcon's messages while it starts.
 ### From a stick or the image
 - Start Valcon OS: The usual start
 - Install Valcon OS: Start, and open the installer
@@ -117,6 +117,7 @@ On a computer with another system, this menu shows for 10 seconds at every start
 - Valcon OS with the older Linux: Start with Linux 6.12
 - If the screen stays black: Leave out the drivers of the graphics card
 - Undo an update: Choose an earlier system
+- Advanced options: Choose a Linux by its version, also with start messages, to see where a start stops
 - For games with strict anti-cheat: Shows after you set it up in Gaming
 - Another system: Windows, if it is on the same computer
 ### Options for one start

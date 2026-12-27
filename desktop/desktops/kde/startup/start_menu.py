@@ -69,7 +69,7 @@ LIVE = {
 KNOWN = {
     "valcon": ("start", "Valcon OS", "Start this computer"),
     "screen": ("screen", "If the screen stays black", "Start without a graphics driver"),
-    "advanced": ("list", "Advanced options for Valcon OS", "An older kernel or the recovery mode"),
+    "advanced": ("list", "Advanced options for Valcon OS", "An older kernel, or start messages"),
     "undo": ("undo", "Undo an update", "Go back to the system before it"),
     "windows": ("windows", "Windows", "The other system on this computer"),
     "firmware": ("firmware", "UEFI firmware settings", "Start order, Secure Boot and more"),

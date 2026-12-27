@@ -49,6 +49,10 @@ if [ -f $sleeping ]; then
 	printf SWAPSPACE2 | dd of=$sleeping bs=1 seek=4086 conv=notrunc 2>/dev/null || fail "the disk could not be written"
 fi
 
+# The space that valcon-undo set aside for this moment. Btrfs has it back once this is on the disk.
+rm -f $top/@undo/room
+sync
+
 # Prepare the earlier system beside the current one.
 if [ -d $top/@new ]; then
 	btrfs subvolume delete -R $top/@new >/dev/null 2>&1

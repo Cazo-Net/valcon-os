@@ -531,8 +531,10 @@ stands still. Nothing else moves.
   together with Fn. Otherwise Valcon starts without waiting. Esc does the same, but many
   computers and VMware open a menu of their own with it. An installed Valcon beside another
   system shows the menu for 10 seconds at every start.
-- **See the messages:** press M in place of F4, or choose "Start messages" in the start menu.
-  They also go to the first serial port, with a console there.
+- **See the messages:** on the live image, press M in place of F4, or choose "Start messages" in the
+  start menu. They also go to the first serial port, with a console there. An installed Valcon has them
+  under "Advanced options", as the entry "(start messages)" of each Linux. That entry stands where Debian
+  has its recovery mode, which needs a password for root.
 - **Colors:** the kernel option `valcon.theme=NAME` picks the theme of the boot screen. An
   installed system remembers the last chosen theme in GRUB's environment.
 - **The pictures are drawn once.** `scene.py` draws the mark and every step of the animation while the

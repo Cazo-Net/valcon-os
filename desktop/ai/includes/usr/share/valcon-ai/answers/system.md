@@ -34,10 +34,13 @@ If it stays lost, install Valcon again with "Erase disk". That deletes everythin
 
 ## I forgot my login password and I am the only user
 Keywords: forgot password, reset password, lost password, cant log in, locked out, root password, administrator password, sudo password, recover account, passwort vergessen, forgoten
-Valcon has no reset for this. There is no default password, and the root account has none. "Undo an update" doesn't help either, because passwords stay as they are now.
-- Check Caps Lock and the keyboard layout first.
-- If the computer has another administrator, that person can give you a new one: `sudo passwd NAME`.
-- Otherwise restore from a backup after a new installation. Installing again deletes the files on the disk.
+Your files are safe. Check Caps Lock and the keyboard layout first. Another administrator can help: `sudo passwd NAME`.
+Otherwise start Valcon from its stick, choose to try it, and open the terminal:
+- `lsblk -f` lists the parts of your disk. Yours says `btrfs`. Its name replaces `PART` below.
+- If it says `crypto_LUKS`: `sudo cryptsetup open /dev/PART disk`, with the disk's password. `PART` is `mapper/disk` then.
+- `sudo mount -o subvol=@ /dev/PART /mnt`
+- `sudo passwd -R /mnt NAME`, with your login name. Then restart without the stick.
+Passwords that KDE saved stay locked with the old one. Without disk encryption, anyone with a stick can do this.
 
 ## Where are my Windows files and drives in Valcon?
 Keywords: c drive, d drive, c:, d:, windows partition, open windows disk, access windows files, my computer, this pc, explorer, second hard drive, ntfs, find drives, mount
@@ -81,6 +84,7 @@ Valcon has no "safe mode" as in Windows. The start menu (tap F4 when you switch 
 - "Undo an update": go back to an earlier system.
 - "If the screen stays black": without the graphics driver, slow and basic.
 - "Valcon OS with the older Linux": when the newest Linux doesn't work on your computer.
+- "Advanced options": each Linux by its version, also with start messages, to see where a start stops.
 They keep your files. Undo is missing while there is nothing to go back to.
 
 ## What is the older Linux, and when do I use it?

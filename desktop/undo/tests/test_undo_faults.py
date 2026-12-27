@@ -120,6 +120,49 @@ class Faults(unittest.TestCase):
         undo.lock_menu(menu)
         self.assertNotIn(b"superusers", menu.read_bytes())
         self.assertIn("etc/valcon-start", undo.OWNERS_DATA)
+    def test_space_for_going_back(self):
+        """It is taken while the disk has space, and stays when points are cleaned up."""
+        undo, room = self.undo, self.folder / "@undo/room"
+        room.parent.mkdir()
+        undo.SAVED, undo.ROOM = self.folder / "boot", 1 << 16
+        with mock.patch.object(undo, "planned", lambda: None):
+            with mock.patch.object(undo, "full", lambda: True):
+                undo.clean(self.folder)
+                self.assertFalse(room.exists())
+            with mock.patch.object(undo, "full", lambda: False):
+                undo.clean(self.folder)
+                self.assertEqual((room.stat().st_size, room.stat().st_mode & 0o777), (1 << 16, 0o600))
+                undo.clean(self.folder)
+            self.assertEqual(room.stat().st_size, 1 << 16)
+
+    def test_no_space_for_going_back(self):
+        """An update is kept all the same."""
+        (self.folder / "@undo").mkdir()
+        with mock.patch.object(self.undo, "full", lambda: False), contextlib.redirect_stderr(io.StringIO()) as said, \
+                mock.patch.object(self.undo.os, "posix_fallocate", side_effect=OSError(28, "No space left on device")):
+            self.undo.keep_room(self.folder)
+        self.assertIn("No space left", said.getvalue())
+
+    def test_a_failure_is_told_when_the_disk_is_full(self):
+        """The owner reads that Valcon did not go back, and not what an earlier time said."""
+        undo = self.undo
+        undo.RUN, undo.STATE = self.folder / "run", self.folder / "state"
+        undo.RUN.mkdir()
+        undo.STATE.mkdir()
+        (undo.RUN / "result").write_text("result=failed\nerror=the disk is full\n")
+        (undo.STATE / "last.json").write_text('{"ok": true}')
+        write, told = undo.write, []
+
+        def full_disk(path, *rest):
+            if undo.STATE in path.parents:
+                raise OSError(28, "No space left on device")
+            write(path, *rest)
+        with mock.patch.multiple(undo, write=full_disk, grub_value=lambda name: "", tell_grub=lambda *change: told.append(change),
+                                 run=lambda *command, **_: told.append(command)), contextlib.redirect_stderr(io.StringIO()):
+            undo.after_undo()
+            undo.tell()
+        self.assertIn(("unset", "valcon_updating"), told)
+        self.assertIn("Nothing was changed: the disk is full.", told[-1])
 
     def test_a_damaged_list(self):
         (self.folder / "points.json").write_text("")

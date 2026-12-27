@@ -35,6 +35,15 @@ CORRECTIONS = {  # what the page says: what it should say
     "- `valcon-graphics explain`: Why":
         "- `valcon-engines install unity`: Add Unity Hub from Unity. `valcon-engines install unreal` adds Unreal Engine from Epic's zip file in Downloads. `remove` takes one away, `status` shows both.\n"
         "- `valcon-graphics explain`: Why",
+    # Ways back that the page lacks: M is for the stick only, and a stick can set a new password.
+    "- To see where it stops, press M in place of F4. Take a photo of the last lines.\nIf Undo is not in the menu, there is nothing to go back to yet, or Valcon runs from a stick.":
+        "- To see where it stops, choose Advanced options, then the entry with start messages. From a stick, press M in place of F4. Take a photo of the last lines.\nIf Undo is not in the menu, there is nothing to go back to yet, or Valcon runs from a stick.\nIf nothing helps, your files are still on the disk. Start Valcon from a stick, open the disk in Darjon, and copy them from its folder `@home` to another disk. Install again only after that.",
+    "- Login: another administrator of this computer can give you a new one, in Settings under Users, or with `sudo passwd NAME`.":
+        "- Login: another administrator of this computer can give you a new one, in Settings under Users, or with `sudo passwd NAME`. If there is none, start Valcon from a stick. `lsblk -f` shows which part of the disk says `btrfs`. Put its name in place of `PART`: `sudo mount -o subvol=@ /dev/PART /mnt`, then `sudo passwd -R /mnt NAME`. An encrypted disk says `crypto_LUKS` and needs `sudo cryptsetup open /dev/PART disk` first, with its passphrase. `PART` is `mapper/disk` then. Your files stay.",
+    "With M in place of F4, Valcon shows its messages while it starts.":
+        "From a stick, M in place of F4 shows Valcon's messages while it starts.",
+    "- Undo an update: Choose an earlier system\n":
+        "- Undo an update: Choose an earlier system\n- Advanced options: Choose a Linux by its version, also with start messages, to see where a start stops\n",
 }
 # "Nazron (Recon): from a domain to a report". The assistant finds a part by its name alone, which stands before the colon.
 PLAIN_NAME = re.compile(r"^(#+ \w+) \([\w ]+\):", re.M)

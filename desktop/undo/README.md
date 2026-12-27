@@ -77,6 +77,10 @@ Going back can be undone too: the system you left is in the list.
    login screen or the desktop has been there for 15 seconds. If the mark is still there at the
    next start, the menu shows itself.
 
+Going back works on a full disk too. Btrfs then has no place for even the smallest file, so
+`@undo/room` holds 128 MB for it, taken while there is still space. The initramfs deletes it, and
+a later start with enough free space takes it again.
+
 dpkg normally waits for the disk after every file, so that a power cut can't leave half a
 system. Here the earlier system is already safe on the disk. So dpkg doesn't wait, and
 `valcon-undo after-apt` writes everything out at the end. If the power goes before that, the
@@ -146,7 +150,8 @@ a full disk. It needs root, and about 40 minutes without KVM:
 
 `tests/undo_power_test.py` cuts the power at many more moments, without a virtual machine, in about
 four minutes: during an update, while going back, and at each step of the switch. After every cut the
-system must be whole, and going back must keep the owner's files, accounts and settings:
+system must be whole, and going back must keep the owner's files, accounts and settings. It also goes
+back on a disk without a free byte:
 
     sudo python3 tests/undo_power_test.py --base /tmp/undo/base --work lab/undo    # see power_cut.py for lab
 

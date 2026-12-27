@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cut the power during updates and while going back, hundreds of times, without a virtual machine.
 
-    sudo python3 undo_power_test.py --base DIR --work DIR [--cuts 60] [--only update|back|steps]
+    sudo python3 undo_power_test.py --base DIR --work DIR [--cuts 60] [--only update|back|steps|full]
 
 DIR in --base is the small Debian that undo_base.sh makes. See power_cut.py for --work.
 Needs grub-editenv.
@@ -217,7 +217,7 @@ def main():
     p.add_argument("--base", type=pathlib.Path, required=True)
     p.add_argument("--work", type=pathlib.Path, required=True)
     p.add_argument("--cuts", type=int, default=60)
-    p.add_argument("--only", choices=("update", "back", "steps"))
+    p.add_argument("--only", choices=("update", "back", "steps", "full"))
     a = p.parse_args()
     a.work, System.base = a.work.resolve(), a.base.resolve()
     a.work.mkdir(exist_ok=True)
@@ -294,6 +294,18 @@ def main():
                         s.initramfs(point, steps[second])
                     judge(s, start_again(s, point), faults, (first, second))
         report("cut at each step of the switch, once and twice", faults, len(steps) * (len(steps) + 1))
+
+    # Going back when not a byte is free, as after an update that filled the disk. What fills it doesn't get smaller when it is compressed.
+    if a.only in (None, "full"):
+        clone(updated, cut_disk)
+        faults = {}
+        with System(a.work, cut_disk) as s:
+            s.inside("for n in 1 2 3; do cat /dev/urandom > /home/fill$n; sync; done", check=False)
+            free = s.inside("echo x > /etc/probe", check=False)
+            if "No space left" not in free:
+                faults["filling the disk"] = f"it still takes files: {free}", ""
+            judge(s, s.start(), faults, "going back")
+        report("going back on a full disk", faults, 1)
     return bool(bad)
 
 

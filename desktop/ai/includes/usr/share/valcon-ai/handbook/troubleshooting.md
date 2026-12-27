@@ -11,8 +11,9 @@ If the start stands still in its very first second, turn the computer off and on
 - Restart. After a start that failed, a menu opens by itself. If not, tap F4 from the moment you switch on, on some laptops with Fn.
 - Choose Undo an update, then the newest entry.
 - If that doesn't help, choose the entry with the older Linux.
-- To see where it stops, press M in place of F4. Take a photo of the last lines.
+- To see where it stops, choose Advanced options, then the entry with start messages. From a stick, press M in place of F4. Take a photo of the last lines.
 If Undo is not in the menu, there is nothing to go back to yet, or Valcon runs from a stick.
+If nothing helps, your files are still on the disk. Start Valcon from a stick, open the disk in Darjon, and copy them from its folder `@home` to another disk. Install again only after that.
 ### The screen stays black
 - Wait a minute at the very first start. A slow stick takes long.
 - Start without the graphics driver: tap F4 and choose If the screen stays black. The picture is basic and slow then, and that is normal.
@@ -26,7 +27,7 @@ Start tapping before the first picture appears, about twice a second. Some keybo
 - Try another USB port, best one directly on the computer.
 - Check the download: it may be incomplete.
 ### I forgot my password
-- Login: another administrator of this computer can give you a new one, in Settings under Users, or with `sudo passwd NAME`.
+- Login: another administrator of this computer can give you a new one, in Settings under Users, or with `sudo passwd NAME`. If there is none, start Valcon from a stick. `lsblk -f` shows which part of the disk says `btrfs`. Put its name in place of `PART`: `sudo mount -o subvol=@ /dev/PART /mnt`, then `sudo passwd -R /mnt NAME`. An encrypted disk says `crypto_LUKS` and needs `sudo cryptsetup open /dev/PART disk` first, with its passphrase. `PART` is `mapper/disk` then. Your files stay.
 - The disk's passphrase, a vault, a backup or files on the stick: nobody can recover these, CAZO included. Without it, the data is lost.
 - From the original image: the user `valcon` has no password. Press Enter.
 ### My password is right, but it is refused
