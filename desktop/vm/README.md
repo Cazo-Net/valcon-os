@@ -12,6 +12,13 @@ security tools and the assistant. The image must contain the installer, because 
 step, `finish-install`, also finishes these machines. The disk is a file. No physical disk
 is touched.
 
+Keep the ISO's `.sha256` beside it. The standard release filename requires that file,
+and every ISO with a checksum file is checked before building. Each finished ZIP has its own
+`.sha256` and a `.from` record with the source ISO checksum and ZIP checksum. Keep those
+records with the build; both should name the same ISO as the release's `built-from.txt`.
+Building from an unpacked filesystem is for trials only and the record says so.
+If either requested machine fails to convert or pack, the previous downloads are left in place.
+
 ## Opening a machine
 
 Unzip the download first, to a drive with enough free space. Then:
