@@ -181,6 +181,9 @@ class Swatch(Choice):
             paint.setBrush(Qt.BrushStyle.NoBrush)
             paint.setPen(QPen(tones.loud if self.isChecked() or focus else tones.over(.35), 2))
             paint.drawPath(outline(box.adjusted(2.5, 2.5, -2.5, -2.5), 11, 11))
+        if focus:       # a second line, because the chosen one has the first
+            paint.setPen(QPen(tones.loud, 1))
+            paint.drawPath(outline(box.adjusted(5.25, 5.25, -5.25, -5.25), 9))
 
 
 class Keys(QWidget):

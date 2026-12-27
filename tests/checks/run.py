@@ -29,7 +29,6 @@ ELSEWHERE = {
     "test_graphics": "installs the real drivers; run desktop/tests/containers.py graphics",
     "test_machine": "starts a virtual machine inside an installed Valcon",
     "test_phone": "needs the packages that desktop/settings/kdeconnect/build.sh makes",
-    "test_sources": "needs the source archives of a release",
 }
 # As root, and what has to come before. All others run as an ordinary user.
 AS_ROOT = {

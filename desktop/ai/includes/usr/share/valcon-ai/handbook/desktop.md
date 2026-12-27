@@ -1,22 +1,23 @@
 # The desktop
 ## What is on the screen
-The desktop is KDE Plasma. The logo, wallpapers, launcher, window frames, start menu and login screen were made for Valcon.
+The desktop is KDE Plasma. The logo, wallpapers, bar, Start menu, window frames, boot menu and login screen were made for Valcon.
 - Bar: in three pieces along the lower edge. The falcon, which opens the Start menu, and your applications are on the left, the date and time in the middle, and sound, network and power on the right.
-- Launcher: opens with the falcon in the bar or the Meta key, which is the Windows key on most keyboards. Type to find applications, files and settings.
+- Start menu: opens with the falcon in the bar or the Meta key, which is the Windows key on most keyboards. Type to find applications, files and settings.
 - Workspaces: four separate desktops, so that each part of a job can have its own.
 ## Startup and shutdown
 One picture carries the whole start. Light draws the falcon once, and it stays lit until the desktop is ready, also while Valcon asks for the password of an encrypted disk. A soft gleam that passes over it shows that the computer works. It wears the colors of your theme once Valcon is installed. When you shut down, the falcon is there again.
 A short sound plays when the desktop opens. Turn it off in Customize.
 ## The first login
-A short tour opens. You choose a theme, learn the main shortcuts and meet Valcon's apps. Press Escape to skip it. To see it again, type `tour` in the launcher.
+A short tour opens. You choose a theme, learn the main shortcuts and meet Valcon's apps. Press Escape to skip it. To see it again, type `tour` in the Start menu.
 ## Make it yours
 Customize changes the look for your account only. It needs no administrator password, and one button brings the defaults back.
-- Dark: Amber light over a midnight ridge
-- Light: Morning haze
-- Arctic: Cold moonlight on ice
-- Forest: Green valleys before rain
-- Violet: City glow after sunset
-- Crimson: Red dusk, high contrast
+- Plume: Warm black, like a falcon's feathers
+- Dark: Cool silver on plain black
+- Light: Warm ivory and brown ink, for daylight
+- Arctic: Pale ice on a deep sea
+- Forest: Sage and fresh green under trees
+- Violet: Lilac and violet late at night
+- Crimson: Rose and ember red on dark wine
 A theme changes the wallpaper, the colors and the terminal together. Or choose for yourself
 - Wallpaper: one of Valcon's, or your own picture. It also shows on the lock screen.
 - Color: any color you like for buttons, selections and the prompt.
@@ -44,7 +45,7 @@ It has not been tried with a real phone yet.
 - Hibernate. Turns the computer off and brings everything back as you left it. Set it up under Power, in the advanced settings. It doesn't work with Secure Boot on.
 - Share and record the screen. Show the screen, one window or an area in a call. It also works in virtual machines without 3D graphics.
 ## Shortcuts
-- Meta: Open the launcher
+- Meta: Open the Start menu
 - Meta+Space: Search for anything
 - Meta+/: See every shortcut, and change it
 - Meta+Return: Open a terminal
@@ -70,4 +71,4 @@ It has not been tried with a real phone yet.
 - Meta+L: Lock the screen
 All shortcuts are in a chapter of their own, with the keys in the terminal and in each app.
 ## What is still changing
-The new look, called Plume, with the bar in three pieces and the new Start menu, is now the default. For the whole desktop, what is left is a test on real computers.
+The look, Plume, is new in 0.2.0: dark feathers, warm colors, one bar at the bottom in three pieces, and a Start menu with two columns.

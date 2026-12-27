@@ -1,6 +1,6 @@
 # Valcon's own apps
 ## Nazron: from a domain to a report
-Recon is the app at the center of Valcon. Choose a client, press Start scan, and domains, hosts, open ports and possible issues appear on one live map.
+Nazron is the app at the center of Valcon. Choose a client, press Start scan, and domains, hosts, open ports and possible issues appear on one live map.
 - Set the scope: List what the client approved in writing, with exclusions and dates.
 - Look up: Find names and addresses in public sources. Nothing connects to the client's systems.
 - You approve: Choose the hosts, the depth and the speed. Nothing goes further without your yes.
@@ -103,12 +103,13 @@ Double-click an installer or program for Windows. The store shows the same app f
 - .NET comes along. Newer programs that need it get it by themselves, once, from Microsoft: 78 or 156 MB.
 - They are apps like others. They appear in the Start menu, and My apps in the store removes them with everything they wrote.
 Drivers, Microsoft's app packages and some large programs, such as the newest Office and Adobe's, don't work. Look at a file that you don't trust with Inspector or the sandbox instead. It came with the update of 24 December 2026 and was tried in a virtual machine, with 7-Zip and Notepad++ among others.
+Matjon's page Hub takes such a file too, or the folder of a game: drop it there. It shows each step, and keeps what was said about a program that did not run.
 ## Programs downloaded for Linux
 Double-click an AppImage or a `.deb` file. The store shows the same app from its own list first, if it has it, because that one is kept up to date. You can also use the file itself.
 - AppImage, “Run it”: it runs in a sealed space of its own. It sees one folder of yours, `~/Apps`, and no other files. It can reach the network, the sound and the microphone.
 - AppImage, “Run it with your files”: it runs without the seal, like any program that you start. Choose this only when you trust it.
 - “Install this file” is for `.deb`, and asks for your password. Such a package can change everything on the computer while it is installed, so you must trust where it is from. The store refuses one that would replace a part of Valcon.
-AppImages appear in the launcher, and My apps in the store removes them with all that they keep. They get no updates by themselves. Packages for Fedora, snaps, and programs for a Mac or a phone can't run here. This came with the update of 25 December 2026.
+AppImages appear in the Start menu, and My apps in the store removes them with all that they keep. They get no updates by themselves. Packages for Fedora, snaps, and programs for a Mac or a phone can't run here. This came with the update of 25 December 2026.
 ## Move from Windows: bring your files along
 Choose the Windows disk, then the person and what should come along: documents, pictures, music, videos, downloads, OneDrive and the bookmarks of your browsers. It finds Windows on this computer, on a second disk and on a USB disk.
 - Nothing on the Windows disk changes. It is opened for reading only.
@@ -121,7 +122,7 @@ In a virtual machine, hand the camera over first.
 ## Customize
 Themes, wallpapers, windows, terminal and shortcuts in one place. The desktop chapter shows what it can do.
 ## Steam and Gaming
-Choose Steam in the launcher. The first time, one click gets it. After that it opens like any other app. No part of it is in Valcon before you ask.
+Choose Steam in the Start menu. The first time, one click gets it. After that it opens like any other app. No part of it is in Valcon before you ask.
 - Your files stay out of reach. Steam and its games run in a sandbox and can't open them. They can still reach the network, the microphone and the camera.
 - Game mode starts by itself. With each game you get full power, the screen stays on, and backups wait. It ends with the game. The switch is in Gaming, with the frame limit and the frame counter.
 - An account just for games, if you want. It keeps games further away from your work. There you can also have Epic, GOG and Amazon games, Battle.net, the EA app, Ubisoft Connect, GeForce NOW, and the start for strict anti-cheat.

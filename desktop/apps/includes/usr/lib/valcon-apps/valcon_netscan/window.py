@@ -49,7 +49,7 @@ class Window(ui.ThemeWatch, QMainWindow):
     # The approved networks, and a new one
 
     def make_start(self):
-        self.nets = ui.rows(large=True)
+        self.nets = ui.rows("Approved networks", large=True)
         self.nets.itemActivated.connect(lambda i: self.open(i.data(Qt.ItemDataRole.UserRole)))
         self.nets.itemClicked.connect(lambda i: self.open(i.data(Qt.ItemDataRole.UserRole)))
         self.name, self.addresses, self.owner = QLineEdit(), QLineEdit(), QLineEdit()
@@ -168,7 +168,7 @@ class Window(ui.ThemeWatch, QMainWindow):
         self.back = button("", self.show_start, "go-previous", tip="All networks")
         top = ui.page(self.back, box(self.title, self.approved, gap=2), 1, self.summary, self.depth, self.scan_button, across=True,
                       margins=(16, 12, 16, 12), gap=12)
-        self.list = ui.rows(large=True)
+        self.list = ui.rows("Devices", large=True)
         self.list.currentItemChanged.connect(lambda item, _old: self.show_device(item.data(Qt.ItemDataRole.UserRole) if item else None))
         self.export_button = button("Save as a table", self.export, "document-save")
         left = ui.page(self.list, box(self.export_button, 1, across=True), margins=12)
@@ -249,6 +249,7 @@ class Window(ui.ThemeWatch, QMainWindow):
         self.details.addWidget(ui.page(surface.Badge(icon, 52), box(name, *([label(guess, muted=True)] if guess else []), gap=2), across=True, gap=16))
         field = self.label_field = QLineEdit(d["label"])
         field.setPlaceholderText("For example: Kitchen printer")
+        field.setAccessibleName("Your name for it")
         field.setMaxLength(60)
         field.editingFinished.connect(lambda: self.rename(key, field.text()))
         about = ui.Card(label("Your name for it", "strong"), field, ui.Line(), ui.facts(

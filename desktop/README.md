@@ -413,6 +413,8 @@ start is set up again at every start. The hooks `0900-valcon-fast-boot` and
 back, or if a new service runs in the background without being on its list. Security
 tools and applications must start when they are opened.
 
+`0680-valcon-kde-wallpaper` keeps three of the 20 sizes of KDE's own wallpaper, which saves 33 MB of the image.
+
 `9900-valcon-updated` also compiles the Python files in `/usr/lib/valcon*`. Python never
 compares them with their source, so an update that changes the source must delete `__pycache__`
 there.

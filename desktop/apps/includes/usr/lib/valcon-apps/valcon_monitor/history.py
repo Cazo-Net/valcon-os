@@ -120,7 +120,7 @@ class History(QWidget):
         self.note = label("", muted=True, wrap=False)
         self.chart = Timeline()
         self.chart.picked.connect(self.fill)
-        self.table = table(COLUMNS, wide=3)
+        self.table = table("Traffic of each program", COLUMNS, wide=3)
         self.table.setRootIsDecorated(False)
         for i, w in ((0, 96), (1, 74), (2, 150), (4, 130), (5, 100), (6, 84), (7, 84)):
             self.table.setColumnWidth(i, w)

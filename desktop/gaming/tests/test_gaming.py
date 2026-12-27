@@ -408,6 +408,35 @@ class Library(ContainerCase):
         self.games.set_game_mode(False)
         self.assertFalse(self.noticed("org.example.Race"))
 
+    def test_a_program_from_the_hub_is_known_by_what_started_it(self):
+        """Its window and its file have names that no menu entry has, so what the user said about it was not found when it filled the screen."""
+        windows, linux = ("a" * 24, "b" * 24)
+        for number, kind in enumerate(("Game;", "Utility;")):
+            self.entry(f"valcon-windows-{windows}-{number}", "Fun", kind, f"/usr/bin/valcon-windows start {windows} {number}")
+        self.entry(f"valcon-linux-{linux}", "Player", "Utility;", f"/usr/bin/valcon-linux-app start {linux}")
+
+        def noticed(kind, key, exe, maps="", app=""):
+            told = {40: {"cmdline": "fun.exe\0", "stat": "40 (a (b) c) S 30 1", "maps": maps}, 30: {"cmdline": "python3\0", "stat": "30 (python3) S 20 1"},
+                    20: {"cmdline": f"bwrap\0--bind\0/home/worker/.local/share/valcon-{kind}/apps/{key}/home\0", "stat": "20 (bwrap) S 1 1"}}
+            with mock.patch.object(self.check, "read", lambda number, name: told[number].get(name, "")), \
+                    mock.patch.object(self.check, "program", return_value=exe), mock.patch.object(self.check, "start_unit") as start:
+                self.check.main(f"40:{app}")
+            return bool(start.mock_calls)
+        game, wine = f"valcon-windows-{windows}-0", "/wine/bin/wine"
+        self.assertTrue(noticed("windows", windows, wine, app="fun.exe"))
+        self.code.choose(game, False)
+        self.assertFalse(noticed("windows", windows, wine, app="fun.exe"))
+        self.assertFalse(noticed("windows", windows, wine, app=game))
+        self.code.choose(game, True)
+        self.code.choose(f"valcon-windows-{windows}-1", False)   # the editor of a game says nothing about the game
+        self.assertTrue(noticed("windows", windows, wine, app=game))
+        self.assertTrue(noticed("windows", "c" * 24, wine))   # one that has no entry yet
+        sdl = "7f00 r-xp /app/squashfs-root/usr/lib/libSDL2-2.0.so.0"
+        for exe in ("/app/squashfs-root/player", f"/home/worker/.local/share/valcon-linux/apps/{linux}/app/squashfs-root/player"):   # behind the seal, and without it
+            self.assertFalse(noticed("linux", linux, exe, sdl))
+        self.code.choose(f"valcon-linux-{linux}", True)
+        self.assertTrue(noticed("linux", linux, "/app/squashfs-root/player", sdl))
+
     def test_a_file_becomes_a_game_in_the_menu(self):
         folder = self.home / 'My "best" $games %U `x` \\ y'
         folder.mkdir()
@@ -1363,6 +1392,18 @@ echo taken
                         (card / name).write_text(f"{text}\n")
                 with mock.patch.object(launch, "DEVICES", devices), mock.patch.object(launch.shutil, "which", return_value="/usr/bin/switcherooctl"):
                     self.assertEqual(launch.fastest("game", "file"), ["switcherooctl", "launch"] * switches + ["game", "file"])
+
+    def test_a_game_behind_a_seal_is_told_which_card_is_faster(self):
+        from valcon_apps import launch
+        place = self.folder()
+        script(place / "switcherooctl", 'shift; __NV_PRIME_RENDER_OFFLOAD=1 DRI_PRIME="pci-0000_01_00_0" exec "$@"')
+        self.enterContext(mock.patch.dict(os.environ, PATH=f"{place}:{os.environ['PATH']}", SECRET="a=b"))
+        for already, expected in (True, {}), (False, {"__NV_PRIME_RENDER_OFFLOAD": "1", "DRI_PRIME": "pci-0000_01_00_0"}):
+            with mock.patch.object(launch, "on_the_faster_one", return_value=already):
+                self.assertEqual(launch.faster_card(), expected)
+        script(place / "switcherooctl", "exit 1")
+        with mock.patch.object(launch, "on_the_faster_one", return_value=False):
+            self.assertEqual(launch.faster_card(), {})
 
     def test_a_hanging_game_is_closed_with_all_it_started(self):
         place = self.home / "place"

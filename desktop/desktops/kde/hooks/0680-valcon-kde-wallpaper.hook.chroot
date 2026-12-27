@@ -1,0 +1,12 @@
+#!/bin/sh
+# KDE's own wallpaper comes in 20 sizes, each light and dark: 41 MB of pictures that hardly get any smaller in
+# the image. Plasma takes the size that fits best and scales it, so one each for large, normal and upright screens will
+# do. The large one is the size that KDE's login screen asks for by its name.
+set -e
+cd "${1:-/usr/share/wallpapers/Next/contents}"
+for folder in images images_dark; do
+	for size in 5120x2880 1920x1080 1080x1920; do
+		[ -s "$folder/$size.png" ]
+	done
+	find "$folder" -type f ! -name 5120x2880.png ! -name 1920x1080.png ! -name 1080x1920.png -delete
+done

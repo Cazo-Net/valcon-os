@@ -3,7 +3,8 @@
 set -e
 # live-build deletes Python's compiled files. On a live system nobody can write them back,
 # so every Python application would compile its libraries again each time it opens.
-for d in /usr/lib/python3 /usr/lib/python3.[0-9]* /usr/lib/valcon*; do
+# The programs that set up a printer keep theirs in a folder of their own.
+for d in /usr/lib/python3 /usr/lib/python3.[0-9]* /usr/lib/valcon* /usr/share/system-config-printer; do
 	[ ! -d "$d" ] || python3 -m compileall -q --invalidation-mode unchecked-hash "$d"
 done
 # Tell systemd that /etc and /var match /usr, which they do: the packages were just

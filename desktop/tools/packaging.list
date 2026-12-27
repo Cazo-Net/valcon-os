@@ -22,7 +22,7 @@ subfinder|subfinder|2|valcon-subfinder|2.17.0-2|-
 dnsx|dnsx|2|valcon-dnsx|1.3.1-2|-
 gau|gau|2|valcon-gau|2.2.4-2|-
 gitleaks|gitleaks|2|valcon-gitleaks|8.30.1-2|8.16.0-1+b12
-bloodhound|bloodhound|2|valcon-bloodhound|9.11.2-2|-
+bloodhound|bloodhound|3|valcon-bloodhound|9.11.2-2|-
 naabu|naabu|2|valcon-naabu|2.8.0-2|-
 fingerprintx|fingerprintx|2|valcon-fingerprintx|1.1.19-2|-
 httpx|httpx|2|valcon-httpx|1.13.1-2|-
@@ -31,9 +31,9 @@ katana|katana|2|valcon-katana|1.9.0-2|-
 ffuf|ffuf|2|valcon-ffuf|2.3.0-2|2.1.0-1+b9
 gobuster|gobuster|2|valcon-gobuster|3.8.2-2|3.6.0-1+b10
 nuclei|nuclei|2|valcon-nuclei|3.11.1-2|-
-zaproxy|zaproxy|2|valcon-zaproxy|2.17.1-2|-
+zaproxy|zaproxy|3|valcon-zaproxy|2.17.1-2|-
 dalfox|dalfox|2|valcon-dalfox|2.13.2-2|-
 sqlmap|sqlmap|2|valcon-sqlmap|1.10.12-2|1.9.6-1
-msfconsole|metasploit-framework|2|valcon-msfconsole|6.5.15-2|-
+msfconsole|metasploit-framework|3|valcon-msfconsole|6.5.15-2|-
 nuclei-templates|nuclei-templates|2|valcon-nuclei-templates|10.5.4-2|-
 seclists|seclists|2|valcon-seclists|2026.2-2|-

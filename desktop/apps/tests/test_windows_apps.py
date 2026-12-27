@@ -1339,6 +1339,25 @@ class TestSeal(Base):
                 apps.start(app.key, number)
             self.assertEqual(asked[2:], [game])
 
+    def test_a_game_gets_the_faster_graphics_card(self):
+        """The seal lets nothing of the environment in, so what chooses the card has to be handed to it."""
+        with mock.patch.object(launch, "faster_card", return_value={"DRI_PRIME": "pci-1"}), mock.patch.object(launch, "start_unit"), \
+                mock.patch.object(launch, "CALLED_GAMES", HOME / "games/yes"), mock.patch.object(seal, "command", side_effect=seal.command) as made:
+            def told():
+                """If the last start behind the seal that showed a window was told so."""
+                return next(call for call in reversed(made.call_args_list) if call.kwargs.get("door")).kwargs["card"]
+            apps.open_file(path := self.file("shown.exe", **GAME))
+            self.assertEqual(told(), {"DRI_PRIME": "pci-1"})
+            (HOME / "games/no").mkdir(parents=True)
+            (HOME / "games/no" / apps.of_file(path).entry(0).stem).touch()   # the user says that it is none
+            apps.open_file(path)
+            self.assertEqual(told(), {})
+            apps.open_file(self.file("shown tool.exe"))
+            self.assertEqual(told(), {})
+            shutil.rmtree(HOME / "games")
+        words = seal.command(support.PLACE, HOME, ["x"], screen=True, card={"DRI_PRIME": "pci-1"})
+        self.assertEqual(words[words.index("DRI_PRIME") - 1:][:3], ["--setenv", "DRI_PRIME", "pci-1"])
+
     def test_a_game_that_ran_with_proton_and_fails_now(self):
         self.add_proton()
         path = self.file("shown onlywine.exe", product="Fun 1.0")

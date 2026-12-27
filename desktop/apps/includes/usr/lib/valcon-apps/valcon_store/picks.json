@@ -1,7 +1,7 @@
 {
   "featured": [
     {"key": "com.obsproject.studio", "art": "obs", "title": "Broadcast without limits.", "words": "Open-source broadcasting, recording and live streaming, with scenes and sound just as you want them."},
-    {"key": "org.blender.blender", "art": "blender", "title": "Build whole worlds.", "words": "Model, animate and render in 3D, from a first sketch to a finished film."},
+    {"key": "org.blender.blender", "art": "blender", "unchanged": true, "title": "Build whole worlds.", "words": "Model, animate and render in 3D, from a first sketch to a finished film."},
     {"key": "org.kde.krita", "art": "krita", "title": "Paint what you imagine.", "words": "A full painting studio for concept art, comics and illustration, made by artists."},
     {"key": "org.wireshark.wireshark", "art": "wireshark", "title": "See every packet.", "words": "Capture what moves on a network, and read it down to the last byte."},
     {"key": "org.inkscape.inkscape", "art": "inkscape", "title": "Draw at any size.", "words": "Logos, icons and illustrations in vectors that stay sharp however large they get."},

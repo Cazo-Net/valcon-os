@@ -27,7 +27,7 @@ The sandbox has only programs from Debian packages. If you got LibreOffice from 
 
 ## Is it safe to open a link that I don't trust?
 Keywords: link, url, website, phishing, web page, suspicious site, click, short link, scam, check link, sms link, fake page, browser
-Use Ramlon: copy the link, start Ramlon from the launcher, and press Open. The address is already in the field. The page runs in a small virtual machine that can't reach your files or your network. Don't type a password or card number there: the sandbox protects your computer, not what you hand to a fake page. The site still sees your internet address, or the one of your VPN.
+Use Ramlon: copy the link, start Ramlon from the Start menu, and press Open. The address is already in the field. The page runs in a small virtual machine that can't reach your files or your network. Don't type a password or card number there: the sandbox protects your computer, not what you hand to a fake page. The site still sees your internet address, or the one of your VPN.
 
 ## What does "Open it anyway" in Files mean?
 Keywords: warning, open it anyway, the name says, but this is a program, hidden characters, fake pdf, double extension, pdf.exe, file asks, disguised, file ending
@@ -141,7 +141,7 @@ Neither changes the text inside a PDF. Ask for the original document, or open th
 
 ## How do I record my screen as a video?
 Keywords: screen recording, record screen, video, capture, obs, xbox game bar, screencast, film, tutorial, snipping tool, screen recorder, gameplay
-Press Meta+Shift+R and choose an area. Or open Screenshot from the launcher and choose Recording. The film is saved as soon as you stop. Look before you share it: messages that pop up, names of clients and passwords are in the film too. Turn on do not disturb first, in the quick panel with Meta+X. For streaming or several sources, get OBS Studio in Matjon.
+Press Meta+Shift+R and choose an area. Or open Screenshot from the Start menu and choose Recording. The film is saved as soon as you stop. Look before you share it: messages that pop up, names of clients and passwords are in the film too. Turn on do not disturb first, in the quick panel with Meta+X. For streaming or several sources, get OBS Studio in Matjon.
 
 ## A program froze. Will I lose my work?
 Keywords: frozen, not responding, hangs, stuck, crash, force quit, end task, kill program, ctrl alt del, unsaved, freeze, task manager, game frozen

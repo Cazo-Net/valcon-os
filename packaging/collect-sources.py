@@ -11,11 +11,15 @@ usage: collect-sources.py IMAGE.iso OUTPUT_DIR [--add DIR] [--keyring FILE] [--l
 
 The GPL and similar licences require this source from whoever gives out the image. This
 takes the exact versions in the image, and Debian's own signatures protect every file:
-the package lists come from Debian's dated archive for the day of the build. A source that
-can't be found stops the program.
+the package lists come from Debian's dated archive, for the SNAPSHOT that the image was built with,
+or the day of its commit without one. A source that can't be found stops the program.
+
+IMAGE.iso needs built-from.txt beside it, as ../desktop/build.sh leaves it. It names the commit of
+Valcon's own source, with the patches and build scripts of the packages that Valcon changes, and that
+goes into the archives too. This has to run in a clone of the repository that has the commit.
 
 OUTPUT_DIR gets the archives (2 GB at most each), SOURCES.txt, which says what is where,
-and SHA256SUMS. Downloads are kept in OUTPUT_DIR-cache for the next run. Needs xorriso, squashfs-tools, gpgv, curl and debian-archive-keyring.
+and SHA256SUMS. Downloads are kept in OUTPUT_DIR-cache for the next run. Needs git, xorriso, squashfs-tools, gpgv, curl and debian-archive-keyring.
 """
 import argparse
 import concurrent.futures
@@ -74,8 +78,37 @@ def paragraphs(text):
             yield entry
 
 
+def read_origin(iso):
+    """The commit that the image was built from, and its SNAPSHOT of Debian, or None."""
+    path = iso.with_name("built-from.txt")
+    if not path.is_file():
+        sys.exit(f"{path} is missing. desktop/build.sh writes it beside the image")
+    text = path.read_text()
+    if f"{sha256(iso)}  {iso.name}" not in text.splitlines():
+        sys.exit(f"{path} is about another image than {iso.name}")
+    commit = re.search(r"^commit ([0-9a-f]{40})$", text, re.M)
+    if not commit:
+        sys.exit("The image was built with changes that are in no commit, so its source can't be given")
+    snapshot = re.search(r"^DESKTOP=.* SNAPSHOT=(\d{8}T\d{6}Z)$", text, re.M)
+    return commit[1], snapshot and snapshot[1]
+
+
+def own_source(commit, cache):
+    """Valcon's repository at that commit, as one file."""
+    name = f"valcon-os-{commit[:12]}.tar"
+    path = cache / name
+    made = subprocess.run(["git", "-C", str(EXTRA.parents[1]), "archive", "--format=tar", f"--prefix={name[:-4]}/",
+                           f"--output={path.resolve()}", f"{commit}:"], capture_output=True, text=True)
+    if made.returncode:
+        sys.exit(f"This repository does not have the image's commit {commit}:\n{made.stderr}")
+    digest = sha256(path)
+    size = path.stat().st_size
+    path.replace(cache / digest)
+    return name, digest, size, []
+
+
 def read_image(iso, work):
-    """The image's packages, build time, and the GRUB version in its boot loader."""
+    """The image's packages, the time of its commit, and the GRUB version in its boot loader."""
     run("xorriso", "-osirrox", "on", "-indev", iso, "-extract", "/live/filesystem.squashfs", f"{work}/system",
         "-extract", "/.disk/info", f"{work}/info", "-extract", "/EFI/boot/grubx64.efi", f"{work}/grub",
         stderr=subprocess.DEVNULL)
@@ -192,8 +225,11 @@ def main():
     extra = read_extra()
     added = sorted(options.add.iterdir()) if options.add else []
     sources = {}    # (name, version): (packages, [(file name, sha256, size, addresses)])
+    commit, snapshot = read_origin(options.iso)
     with tempfile.TemporaryDirectory() as work:
         installed, date, grub = read_image(options.iso, work)
+        # The image carries the time of its commit. Its packages are from the snapshot, which can be of another day.
+        date = snapshot or date
         needed = needed_sources(installed)
         debian = {}
         for archive, suite, live in SUITES:
@@ -217,6 +253,8 @@ def main():
         if (name, version) in debian and not packages <= made:
             sources[name, version] = packages, debian[name, version]
             continue
+        if f"{name} {version}" in extra:
+            continue
         for package in sorted(packages):
             own = [file for file in added if file.name.startswith(f"{package}-")]
             if own:
@@ -229,7 +267,11 @@ def main():
         sys.exit("No source found for:\n  " + "\n  ".join(sorted(missing))
                  + f"\nAdd it to {EXTRA.name}, or pass --add.")
     notes = []
+    sources["valcon-os", commit] = {"Valcon's own parts, and its changes to the packages of others"}, [own_source(commit, cache)]
     names = {package["Package"] for package in installed} | {"image"}
+    for name, version in needed:
+        if f"{name} {version}" in extra and (name, version) not in sources:
+            sources[name, version] = needed[name, version], [(file, digest, 0, [url]) for file, digest, url in extra[f"{name} {version}"]]
     for part in sorted(names & extra.keys()):
         for name, digest, url in extra[part]:
             if digest == "-":
@@ -239,7 +281,7 @@ def main():
 
     files = [file for _, listed in sources.values() for file in listed]
     total = sum(file[2] for file in files)
-    print(f"{image}: {len(installed)} packages from {len(sources)} sources, {total / 1e9:.1f} GB, built {date}")
+    print(f"{image}: {len(installed)} packages from {len(sources)} sources, {total / 1e9:.1f} GB, Debian of {date}")
     if options.list:
         return
     with concurrent.futures.ThreadPoolExecutor(8) as pool:

@@ -160,7 +160,7 @@ Beside Valcon's own apps and the security tools
 - Info Center: Every part of the computer, in full
 - Chromium: Only for the pictures of Gowitness. Use Firefox to browse
 - In the terminal: Python, Git, nano, vi, curl, dig, traceroute, tcpdump, SSH, rsync, 7z, gdb, BorgBackup, flatpak
-Office, mail, chat and other large programs are one click away in the Matjon.
+Office, mail, chat and other large programs are one click away in Matjon, the store.
 ## Sizes and limits
 - Memory: 4 GB, or 8 GB with the assistant
 - Disk: 12 GB or more; 20 GB is better

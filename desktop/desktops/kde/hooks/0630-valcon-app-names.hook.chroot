@@ -24,6 +24,8 @@ NAMES = {
     "org.kde.spectacle": "Screenshot",
 }
 HIDDEN = ("kde_wacom_tabletfinder", "org.kde.dolphin", "org.kde.plasma-systemmonitor", "system-config-printer")
+# Okular has a hidden entry for each kind of document. Those are what opens the files, so "Open with" and Settings name them.
+NAMES |= {part.stem: NAMES["org.kde.okular"] for part in sorted(pathlib.Path("/usr/share/applications").glob("okularApplication_*.desktop"))}
 target = pathlib.Path("/usr/local/share/applications")
 target.mkdir(parents=True, exist_ok=True)
 

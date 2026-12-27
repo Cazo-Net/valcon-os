@@ -8,6 +8,10 @@ Comment: This covers the parts of Valcon OS that CAZO NET made. Every other pack
  They only label those programs. Names and logos can be trademarks of their owners, who have
  nothing to do with Valcon and do not recommend it. Most were resized for Valcon; where
  more was changed, it says so. Their sources are in desktop/desktops/kde/icons/brands/make.py.
+ .
+ Other files by others are listed at the end. The font Hanken Grotesk, Krohnkite and the protocols
+ of the loading screen have their notices in /usr/share/doc/hanken-grotesk, /usr/share/doc/krohnkite
+ and /usr/share/doc/valcon-loading, and the assistant's are in /usr/share/doc/valcon-ai.
 
 Files: *
 Copyright: 2026 CAZO NET
@@ -100,6 +104,64 @@ Copyright: Nmap Software LLC
 License: NPSL
 Comment: The icon of Zenmap. Nmap is a trademark of the Nmap Project.
 
+Files:
+ /usr/lib/valcon-apps/valcon_store/art/blender.webp
+Copyright: The Blender Authors
+License: GPL-2+
+Comment: Blender's own icon, not changed. The Blender logo is a trademark of the Blender Foundation.
+
+Files:
+ /usr/lib/valcon-apps/valcon_store/art/godot.webp
+Copyright: 2017 Andrea Calabró
+License: CC-BY-4.0
+Comment: Changed: drawn as glass, in one colour.
+
+Files:
+ /usr/lib/valcon-apps/valcon_store/art/inkscape.webp
+Copyright: The Inkscape project
+License: CC-BY-SA-3.0
+Comment: Changed: drawn as glass, in one colour. The changed picture is under the same licence.
+
+Files:
+ /usr/lib/valcon-apps/valcon_store/art/keepassxc.webp
+ /usr/lib/valcon-apps/valcon_store/art/krita.webp
+ /usr/lib/valcon-apps/valcon_store/art/obs.webp
+ /usr/lib/valcon-apps/valcon_store/art/wireshark.webp
+Copyright: The makers of each program
+License: CC0-1.0
+Comment: Changed: drawn as glass, in one colour, from the outlines of Simple Icons
+ (https://simpleicons.org), which are under the CC0. The logos are trademarks of their owners.
+
+Files:
+ /usr/share/valcon/lines/*
+Copyright: 2020-2026 Paweł Kuna
+ 2026 CAZO NET
+License: Expat
+Comment: Most are from Tabler Icons, https://tabler.io/icons. Valcon's own among them are under the GPL-3.
+
+Files:
+ /usr/share/valcon-gaming/anticheat-games.json
+Copyright: 2021 Starz0r, Curve
+License: Expat
+Comment: Made from the list of Are We Anti-Cheat Yet, https://areweanticheatyet.com.
+
+Files:
+ /usr/share/alsa/ucm2/valcon-soundwire/*
+Copyright: 2019 Advanced Linux Sound Architecture (ALSA) project
+License: BSD-3-Clause-ALSA
+
+Files:
+ /usr/lib/x86_64-linux-gnu/qt6/plugins/kwin/effects/plugins/valcon-screencast.so
+ /usr/lib/x86_64-linux-gnu/qt6/plugins/kwin/effects/plugins/valcon-screenshot.so
+Copyright: 2010 Martin Gräßlin <mgraesslin@kde.org>
+ 2018-2020 Red Hat Inc
+ 2020 Aleix Pol Gonzalez <aleixpol@kde.org>
+ 2021 Méven Car <meven.car@enioka.com>
+ 2021 Vlad Zahorodnii <vlad.zahorodnii@kde.org>
+ 2026 CAZO NET
+License: GPL-2+ and LGPL-2+
+Comment: Made from two parts of KDE's KWin.
+
 License: Apache-2.0
  On Debian systems, the full text is in /usr/share/common-licenses/Apache-2.0.
 
@@ -178,3 +240,25 @@ License: AGPL-3
 
 License: NPSL
  The Nmap Public Source License. The full text is in /usr/share/doc/valcon/licences/NPSL.
+
+License: GPL-2+
+ Version 2 of the GNU General Public License or, at your option, any later version.
+ On Debian systems, the full text is in /usr/share/common-licenses/GPL-2.
+
+License: LGPL-2+
+ Version 2 of the GNU Library General Public License or, at your option, any later version.
+ On Debian systems, the full text is in /usr/share/common-licenses/LGPL-2.
+
+License: BSD-3-Clause-ALSA
+ The full text is in /usr/share/alsa/ucm2/valcon-soundwire/LICENSE.
+
+License: CC0-1.0
+ On Debian systems, the full text is in /usr/share/common-licenses/CC0-1.0.
+
+License: CC-BY-4.0
+ Creative Commons Attribution 4.0 International. It comes without any warranty.
+ The full text is at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+License: CC-BY-SA-3.0
+ Creative Commons Attribution-ShareAlike 3.0 Unported. It comes without any warranty.
+ The full text is at https://creativecommons.org/licenses/by-sa/3.0/legalcode.

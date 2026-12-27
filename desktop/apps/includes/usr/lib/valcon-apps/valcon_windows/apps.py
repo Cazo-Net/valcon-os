@@ -138,6 +138,12 @@ class App:
     def entry(self, number):
         return MENU / f"valcon-windows-{self.key}-{number}.desktop"
 
+    def as_game(self, number):
+        """For launch.py: the name in the Start menu of the program with this number, or of the app itself, and how large a game it is, if it is one."""
+        programs = self.known.get("programs", [])
+        mine = isinstance(number, int) and 0 <= number < len(programs)
+        return self.entry(number if mine else 0).stem, (programs[number] if mine else self.known).get("game")
+
     def make(self, base):
         """Its own small Windows. On Valcon's disk (Btrfs) a copy takes no room until something in it changes."""
         if self.home.exists():
@@ -589,7 +595,8 @@ def look_after(app, order, base, file, folder, fixed=False):
     from valcon_linux.apps import Door   # it needs this module itself
     links = Door(door(app).parent)
     files = [file, *look.parts(file)] if file and not folder else []
-    command = seal.command(base, app.home, seal.INSIDE, FILES, files, folder, changes, fixed, screen=True, net=support.net(), door=links.path)
+    card = launch.faster_card() if launch.is_game(*app.as_game(order.get("program"))) else {}
+    command = seal.command(base, app.home, seal.INSIDE, FILES, files, folder, changes, fixed, screen=True, net=support.net(), door=links.path, card=card)
     place, opened = door(app), order["path"]
     place.unlink(missing_ok=True)
     try:
@@ -726,7 +733,7 @@ def heard(app, word, file, folder):
                 app.icon(0).write_bytes(png(pixels, 128))
             app.show()
         if app.process:
-            launch.game_mode(app.process, app.entry(number if mine else 0).stem, (programs[number] if mine else app.known).get("game"))
+            launch.game_mode(app.process, *app.as_game(number))
     elif word["event"] == "quiet" and word["way"] in WAYS:   # it ended at once, without an error or a window. Some installers do.
         if not mine and (programs or app.known.get("worked")):
             keep(app, word, file, folder)

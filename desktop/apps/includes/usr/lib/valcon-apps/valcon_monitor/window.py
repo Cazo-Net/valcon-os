@@ -63,6 +63,7 @@ class Window(ui.ThemeWatch, QMainWindow):
             self.tabs.addTab(QIcon.fromTheme(icon), text)
         self.search = QLineEdit()
         self.search.setPlaceholderText("Search")
+        self.search.setAccessibleName("Search")
         self.search.setClearButtonEnabled(True)
         self.search.addAction(QIcon.fromTheme("edit-find"), QLineEdit.ActionPosition.LeadingPosition)
         self.search.setMaximumWidth(300)
@@ -273,7 +274,7 @@ class Window(ui.ThemeWatch, QMainWindow):
     # Programs
 
     def make_programs(self):
-        self.tree = table(("Program", "Processor", "Memory", "User", "Process"))
+        self.tree = table("Programs", ("Program", "Processor", "Memory", "User", "Process"))
         for i, w in ((1, 100), (2, 100), (3, 100), (4, 190)):
             self.tree.setColumnWidth(i, w)
         self.tree.sortByColumn(1, Qt.SortOrder.DescendingOrder)
@@ -498,7 +499,7 @@ class Window(ui.ThemeWatch, QMainWindow):
     def make_network(self):
         self.doors = label("", "strong")
         self.doors_note = label("", muted=True)
-        self.links_table = table(("Program", "Connection", "With", "Service", "Encryption", "User"), wide=2)
+        self.links_table = table("Connections", ("Program", "Connection", "With", "Service", "Encryption", "User"), wide=2)
         for i, w in ((0, 220), (1, 190), (3, 170), (4, 110), (5, 100)):
             self.links_table.setColumnWidth(i, w)
         self.links_table.sortByColumn(1, Qt.SortOrder.DescendingOrder)

@@ -242,6 +242,7 @@ MouseArea {
         }
         // As high as the digits, without the font's space above and below them
         Item {
+            x: root.LayoutMirroring.enabled ? clock.width - width : 0
             width: digits.width
             height: digits.font.pixelSize * 0.693
             Text {
@@ -253,7 +254,10 @@ MouseArea {
             }
         }
         Text {
-            leftPadding: 6
+            // Under the start of the digits: a column does not mirror its children.
+            x: root.LayoutMirroring.enabled ? clock.width - width : 0
+            leftPadding: root.LayoutMirroring.enabled ? 0 : 6
+            rightPadding: 6 - leftPadding
             text: clock.now.toLocaleDateString(Qt.locale(), "dddd d MMMM")
             color: root.ink
             font { family: root.font; pixelSize: root.small ? 19 : 21 }
@@ -395,6 +399,13 @@ MouseArea {
                     radius: 11
                     base: enter.down ? Qt.darker(root.accent, 1.2) : enter.hovered || enter.visualFocus ? Qt.lighter(root.accent, 1.15) : root.accent
                     ink: "white"
+                }
+                Rectangle {      // a brighter button alone can't be told from the others
+                    anchors { fill: parent; margins: 8 }
+                    visible: enter.visualFocus
+                    radius: 9
+                    color: "transparent"
+                    border { width: 2; color: Kirigami.Theme.highlightedTextColor }
                 }
             }
             contentItem: Item {

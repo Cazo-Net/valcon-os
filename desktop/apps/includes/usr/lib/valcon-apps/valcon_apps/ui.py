@@ -289,8 +289,8 @@ class Rows(QStyledItemDelegate):
         p.save()
         tones, state = surface.Tones(self.parent()), option.state
         area = QRectF(option.rect).adjusted(4, 1, -4, -1)
-        keyboard = bool(state & QStyle.StateFlag.State_HasFocus and state & QStyle.StateFlag.State_KeyboardFocusChange)
-        if state & QStyle.StateFlag.State_Selected:
+        keyboard, selected = surface.by_keyboard(state), bool(state & QStyle.StateFlag.State_Selected)
+        if selected:
             surface.sheet(p, area, tones, 10, 11, warm=.16, focus=keyboard)
         elif state & QStyle.StateFlag.State_MouseOver or keyboard:
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -307,7 +307,7 @@ class Rows(QStyledItemDelegate):
             inside.adjust(0, 3, -26, -3)
             surface.line_icon(p, "chevron-right", QRectF(area.right() - 30, round(area.center().y() - 8), 16, 16), tones.quiet)
         for part, kind, color, where in ((index.data(), "strong", tones.loud, Qt.AlignmentFlag.AlignTop),
-                                         (index.data(self.NOTE), "note", tones.quiet, Qt.AlignmentFlag.AlignBottom)):
+                                         (index.data(self.NOTE), "note", tones.soft if selected else tones.quiet, Qt.AlignmentFlag.AlignBottom)):
             p.setFont(font(kind))
             p.setPen(color)
             p.drawText(inside, where, p.fontMetrics().elidedText(part or "", Qt.TextElideMode.ElideRight, inside.width()))
@@ -319,13 +319,20 @@ def row(name, note, icon, data):
     item = QListWidgetItem(plain(name, 80))
     item.setData(Qt.ItemDataRole.DecorationRole, icon)
     item.setData(Qt.ItemDataRole.UserRole, data)
-    item.setData(Rows.NOTE, note)
+    describe(item, note)
     return item
 
 
-def rows(large=False):
-    """A list drawn with Rows, on the window's own background."""
+def describe(item, note):
+    """Set the line below an item's name. Screen readers say it after the name."""
+    item.setData(Rows.NOTE, note)
+    item.setData(Qt.ItemDataRole.AccessibleDescriptionRole, note)
+
+
+def rows(name, large=False):
+    """A list drawn with Rows, on the window's own background. name says what it lists, for screen readers."""
     w = QListWidget()
+    w.setAccessibleName(name)
     w.setItemDelegate(Rows(w, large))
     w.setMouseTracking(True)
     w.setFrameShape(QFrame.Shape.NoFrame)

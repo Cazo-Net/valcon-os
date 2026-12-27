@@ -149,7 +149,7 @@ Check this computer's parts shows what works with Valcon and what doesn't. It ch
 `valcon-settings apps`
 - Browser, email, files, texts, pictures, PDF, video, music, terminal: Which app opens them
 - Start with the desktop: Which programs open after the login
-Advanced: edit the launcher, every file type, own scripts at the start, what the launcher searches, spelling, folders for downloads and documents.
+Advanced: edit the Start menu, every file type, own scripts at the start, what the Start menu searches, spelling, folders for downloads and documents.
 ### Games
 `valcon-settings games`
 - Game mode: Starts and ends with each game: full power, the screen stays on, and backups wait

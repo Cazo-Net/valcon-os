@@ -40,7 +40,6 @@ Restart, tap F4, press E, and add `valcon.security=off` to the end of the line t
 Press Meta+Shift+Q and confirm. It ends the app and everything it started, and offers to open it again. In Client mode, all windows of that client close.
 ### The bar is gone or stuck
 - The bar may be hidden. Move the mouse to the lower edge.
-- If it was deleted, `valcon-desktop reset` brings it back, with the rest of the look that Valcon came with.
 - Press Meta, type `restart the bar` and press Enter. Your apps stay open.
 - `valcon-desktop reset` brings the look back that Valcon came with.
 ### Nothing reacts any more
@@ -146,7 +145,7 @@ It needs the internet, and the first time it gets a list of about 115 MB. If an 
 ### A file opens in the wrong app
 Right-click it in Darjon, and choose Open With. For all files of a kind: Settings, Apps.
 ### A Windows program doesn't start
-Many run in Matjon, but not all of them. Install CAZO's updates first. If it still doesn't start, take the app for Valcon that the store shows. For games, see below.
+Many run with Matjon, the store, but not all of them. Install CAZO's updates first. If it still doesn't start, take the app for Valcon that the store shows. For games, see below.
 ### A program downloaded for Linux doesn't start
 Double-click it, and the store says why. AppImages and `.deb` files can be used. Packages for Fedora and snaps can't. A program from a client's folder opens only in that client's workspace.
 ### The backup doesn't run
@@ -186,7 +185,7 @@ That is on purpose. Run scans that need an administrator in the usual terminal.
 It needs the processor's virtualization, and 2 to 3 GB of free memory. Turn on Intel VT-x or AMD-V in the firmware settings. Inside a virtual machine, turn on nested virtualization in that program.
 ## Graphics cards and games
 ### Which driver do I need?
-Open Graphics from the launcher. It names your card and offers what fits. AMD and Intel need nothing more. NVIDIA needs its own driver for games.
+Open Graphics from the Start menu. It names your card and offers what fits. AMD and Intel need nothing more. NVIDIA needs its own driver for games.
 ### NVIDIA's driver does nothing after the restart
 With Secure Boot on, the computer accepts the driver only after you approve it once.
 - Open Graphics. It shows a code. If you lost it, `sudo valcon-graphics approve` makes a new one.

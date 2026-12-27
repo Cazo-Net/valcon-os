@@ -25,8 +25,10 @@ class Row(QTreeWidgetItem):
         return a < b if a != b else self.values[0] > other.values[0]
 
 
-def table(columns, wide=0):
+def table(name, columns, wide=0):
+    """name says what it lists, for screen readers."""
     t = QTreeWidget()
+    t.setAccessibleName(name)
     t.setHeaderLabels(columns)
     t.setFrameShape(QFrame.Shape.NoFrame)
     t.setUniformRowHeights(True)

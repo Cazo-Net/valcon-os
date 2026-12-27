@@ -242,8 +242,10 @@ about 5,000 together.
 - flatpak answers "nothing to update" and "no such app" when it has no network. So `flathub.py` asks Flathub itself
   before the store says either.
 - The glass logos of the featured apps are in `valcon_store/art/`. `art/glass.py` makes them from
-  the outlines in [Simple Icons](https://simpleicons.org) (CC0). The logos are trademarks of their
-  owners and stand only for the apps themselves.
+  the outlines in [Simple Icons](https://simpleicons.org) (CC0, but Godot's logo is under the CC BY 4.0
+  and Inkscape's under the CC BY-SA 3.0). The logos are trademarks of their
+  owners and stand only for the apps themselves. Blender allows its logo only unchanged and in its own colours, so its
+  picture is Blender's own icon, and `"unchanged"` in `picks.json` keeps it from being drawn faintly behind the text.
 - Debian's apps and icons are put into the image by `hooks/0900-store.hook.chroot`. So the store
   opens without a network, and `apt update` does not get bigger. New ones come with a new image.
 - The stars are the mean of what people gave in [ODRS](https://odrs.gnome.org), the service of GNOME
@@ -373,6 +375,8 @@ and Mono, 113 MB, from their makers, checked, and for you only. It is not in the
 - **You can choose.** Some programs open but don't work well, which Valcon can't notice. Right-click the program in the Start menu, or open it under
   My apps in the store: "Open with Proton from now on", "Open with Wine from now on", or let Valcon choose again. The program keeps
   its settings and files when it changes. The first start after a change takes some seconds longer.
+- On a laptop with two graphics cards, a game is started on the faster one, in Wine, in Proton and as an AppImage. Tried only with what
+  stands in for the cards, not on such a laptop.
 - The installer of a newer version offers to update the app that is here, which keeps its settings. A program that lies ready in a folder
   of its own stays an app of its own.
 - An installer that came as several files, such as `setup_game.exe` with `setup_game-1.bin`, finds them where they were downloaded, and

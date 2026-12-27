@@ -62,7 +62,7 @@ class Runner(QThread):
             self.space.stop()
 
 
-class Issue(QAbstractButton):
+class Issue(surface.Reached, QAbstractButton):
     """An issue in the panel: its severity as a lit point and as a word, its title, and where it is."""
 
     def __init__(self, issue, action):
@@ -186,7 +186,7 @@ class Window(ui.ThemeWatch, QMainWindow):
     # Start page
 
     def make_start(self):
-        self.clients = ui.rows(large=True)
+        self.clients = ui.rows("Clients", large=True)
         self.clients.itemActivated.connect(lambda item: self.open(item.data(Qt.ItemDataRole.UserRole)))
         self.clients.itemClicked.connect(lambda item: self.open(item.data(Qt.ItemDataRole.UserRole)))
         self.known = ui.Card(self.clients, margins=6)
@@ -307,6 +307,8 @@ class Window(ui.ThemeWatch, QMainWindow):
         self.map.picked.connect(self.pick)
         self.hosts = self.table(("Host", "State", "Address", "Open ports", "Web", "Reported"), 5, self.host_row, (180, 190, 115, 105, 110, 160))
         self.issues = self.table(("Severity", "Reported issue", "Where", "In the report"), 0, self.issue_row, (100, 270, 310, 100))
+        self.hosts.setAccessibleName("Hosts")
+        self.issues.setAccessibleName("Reported issues")
         self.view = QStackedWidget()
         for w in (self.map, *(ui.Card(t, margins=(8, 6, 8, 12)) for t in (self.hosts, self.issues))):
             self.view.addWidget(w)
@@ -756,6 +758,7 @@ class Window(ui.ThemeWatch, QMainWindow):
         self.add(button("Add a finding of your own", self.edit))
         self.add(label("Summary for the client", "small"))
         summary = QPlainTextEdit()
+        summary.setAccessibleName("Summary for the client")
         summary.setPlaceholderText("What you tested, what matters most, and what the client should do first.")
         summary.setFixedHeight(140)
         summary.setTabChangesFocus(True)

@@ -163,5 +163,10 @@ Each package puts the licences of its program and libraries in `/usr/share/doc/T
   channels Caido approves, so it is a one-click install from Caido's own server, not bundled.
 - **NetExec** is BSD-2-Clause, but the Windows helper binaries it embeds (ProcDump and others)
   may not be redistributed, so it too is a one-click install from its own source.
+- **Taken out of Metasploit** for their licence: the network sniffer for Windows targets (`ext_server_sniffer`, with
+  microOLAP's Packet Sniffer SDK, which is not free) and `byakugan`, a helper for a debugger on Windows (with Microsoft's
+  Detours 2.1). So `load sniffer` does not work in a Windows session. Rapid7's own Metasploit has both.
+- **ChromeDriver** in ZAP: its licence and those of its parts come from Google's own download, `chromedriver_url` in
+  `build-packages.sh`. Raise it with ZAP's add-on `webdriverlinux`, or the build stops.
 - **Left out for their licence:** WPScan (not free in a commercial product) and Nikto (its
   database may only be distributed in the official package).

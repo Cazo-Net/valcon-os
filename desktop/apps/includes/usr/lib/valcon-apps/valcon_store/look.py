@@ -377,7 +377,7 @@ class Search(QLineEdit):
         hint = "Ctrl K"
         if not self.text() and self.width() > px(175):
             p.setFont(type_(12.5))
-            p.setPen(clear(QUIET, .85))
+            p.setPen(QUIET)
             p.drawText(self.rect().adjusted(0, 0, -px(12), 0), Flag.AlignRight | Flag.AlignVCenter, hint)
         p.end()
         super().paintEvent(event)
@@ -612,7 +612,7 @@ class Grid(QWidget):
 
 
 class Hero(Rated, QWidget):
-    """The featured app, with its logo in ivory glass. The dots lead to the others."""
+    """The featured app, with its logo in ivory glass, or unchanged where its makers ask for that. The dots lead to the others."""
     turned = Signal(int)
 
     class Dot(Pressed):
@@ -690,7 +690,7 @@ class Hero(Rated, QWidget):
         roomy = w > px(760)
         middle = QPointF(w - h * .755 if w > px(1000) else w - h * .56, h * .5)
         art = QPixmap(str(ART / f"{self.feature['art']}.webp"))
-        if not art.isNull():
+        if not art.isNull() and (roomy or not self.feature.get("unchanged")):    # a faint logo is a changed one
             tall = h * .95
             wide = tall * art.width() / art.height()
             fit = art.scaled(QSize(round(wide * ratio), round(tall * ratio)), Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)

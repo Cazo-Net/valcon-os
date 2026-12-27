@@ -76,6 +76,7 @@ class Window(QWidget):
     def ask(self):
         self.field = QLineEdit()
         self.field.setPlaceholderText("Web address")
+        self.field.setAccessibleName("Web address")
         self.field.returnPressed.connect(self.open_address)
         self.hint = ui.label("", muted=True)
         what = ui.Card(ui.label("What do you want to open?", "heading"),

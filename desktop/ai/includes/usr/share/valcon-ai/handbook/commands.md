@@ -17,7 +17,7 @@ In these examples, words in capitals such as `NAME` or `FILE` stand for your own
 - `valcon install gimp`: Install an app. `remove` takes it away, and `find` looks for one in the store.
 - `valcon security on`: Turn on security mode. `valcon privacy` is for VPN and Tor.
 - `valcon open FILE`: Open a file or a program the right way.
-- `valcon admin`: A terminal as administrator. Administrator Terminal in the launcher is the same.
+- `valcon admin`: A terminal as administrator. Administrator Terminal in the Start menu is the same.
 - `valcon install powershell`: Add Microsoft's PowerShell, if you know it from Windows. Nothing in Valcon needs it.
 - `valcon help WORD`: More about one of them.
 Most words start one of the programs below: `valcon undo` starts `valcon-undo`.
@@ -99,7 +99,7 @@ In a chat, these words begin with a slash
 - `valcon-desktop gaps 12`: The space between those windows, in pixels.
 - `valcon-desktop workspaces 6`: How many workspaces there are.
 - `valcon-desktop dock left`: Where the bar is: `bottom`, `left` or `right`.
-- `valcon-desktop dock-hiding autohide`: When the bar hides: `none`, `autohide`, or `dodgewindows` when a window needs the place.
+- `valcon-desktop dock-hiding autohide`: When the bar hides: `none`, `autohide`, or `dodgewindows` below a window of full size.
 - `valcon-desktop sound off`: No sound when the desktop opens.
 - `valcon-desktop splash off`: No falcon while the desktop opens.
 - `valcon-desktop performance on`: Fewer effects, for an older computer.

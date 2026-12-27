@@ -1,6 +1,6 @@
 # Security tools
 ## The security tools, one good one for each job
-Valcon keeps the list short on purpose: the best tool for each step of a test, plus the ones that testers ask for by name. More than two dozen are built in. The launcher groups them the same way, and `valcon-tools` prints the list in a terminal. `valcon-tools nuclei` says what one of them is for, with a few commands to start from. A tool's window from the launcher opens with the same.
+Valcon keeps the list short on purpose: the best tool for each step of a test, plus the ones that testers ask for by name. More than two dozen are built in. The Start menu groups them the same way, and `valcon-tools` prints the list in a terminal. `valcon-tools nuclei` says what one of them is for, with a few commands to start from. A tool's window from the Start menu opens with the same.
 - Discover
 - Amass: Which domains, names and networks belong to this company?
 - Subfinder: Which subdomains do public sources know?
@@ -207,7 +207,7 @@ nuclei -update-templates
 These can change or damage a system. Use them only where the permission covers that, and never on more than you need for the proof.
 ### ZAP
 Stands between the browser and the website, shows every request and lets you change it. It also has a scanner of its own.
-- Open ZAP from the launcher, or from the workspace in Client mode.
+- Open ZAP from the Start menu, or from the workspace in Client mode.
 - Choose Manual Explore, type the address and open the browser from there.
 - Click through the website. ZAP lists each request and marks what looks weak.
 - Right-click a request and choose to open it in the Requester, to change it and send it again.
@@ -247,7 +247,7 @@ exit
 - It works without a database. A message about that at the start is normal.
 ## Capture
 ### Wireshark
-Captures and reads network traffic. Open Wireshark from the launcher for the window, or use `tshark` in a terminal. Only an account in the `wireshark` group may capture; your own account is in it, a second "gaming" account is not.
+Captures and reads network traffic. Open Wireshark from the Start menu for the window, or use `tshark` in a terminal. Only an account in the `wireshark` group may capture; your own account is in it, a second "gaming" account is not.
 - `tshark -D`: List the network interfaces.
 - `tshark -i eth0 -c 20`: Capture 20 packets on an interface.
 - `tshark -i eth0 -f "tcp port 80" -a duration:10 -w web.pcapng`: Capture web traffic for 10 seconds into a file.

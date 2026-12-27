@@ -31,7 +31,7 @@ Neither makes you anonymous, and the window says so. A commercial VPN and the re
 ### Private name lookups
 Every web address is looked up first, and the network's owner can read which. In the advanced settings of Internet, you can send these lookups encrypted to Quad9 or Cloudflare, which then sees them instead. It is off until you choose one. A VPN keeps its own.
 ## What leaves your computer
-- Hakyon, Inspector and Vault: Nothing
+- Hakyon, Fahson and Lokron: Nothing
 - Nuskon: Nothing with a USB disk. With your own server, encrypted copies, only to that server
 - Matjon: What you look at and install, to Flathub and Debian
 - Scans: Traffic to the targets you approved, and questions about names to public sources
@@ -48,4 +48,4 @@ Valcon sets Firefox not to send usage data to Mozilla. Other applications follow
 GPL 3.0 lets anyone use, study, change and share Valcon. Whoever shares a changed version must share its source code under the same licence. The licence doesn't cover the CAZO and Valcon names and logos, so a changed version needs its own.
 Debian, KDE Plasma, the security tools and the language model keep their own licences.
 ## Report a weakness
-A private way to report one will be here before the release. Until then, please don't put the details of a weakness in a public issue. Open one that only says you have something to report.
+Report it privately on GitHub. You need an account there, and only CAZO sees what you write. Please don't put the details of a weakness in a public issue. What to write is in the repository.

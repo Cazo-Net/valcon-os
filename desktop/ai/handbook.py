@@ -25,40 +25,19 @@ LABELS = re.compile(r'<!--open-->.*?<!--/open-->|<span class="state.*?</span>|<p
 CORRECTIONS = {  # what the page says: what it should say
     "reads the whole disk and names damaged files. Valcon does":
         "reads the whole disk and names damaged files. In home folders it finds only what can't be read any more. Valcon does",
-    # The look since Valcon 0.2.0. The website shows it when that version is out.
-    "Restart the bar and the dock.":
-        "Restart the bar.",
-    "Change the theme: `dark`,":
-        "Change the theme: `plume`, `dark`,",
-    "`valcon-desktop wallpaper radar`":
-        "`valcon-desktop wallpaper feathers`",
-    "`valcon-desktop dock left`: Where the dock is:":
-        "`valcon-desktop dock left`: Where the bar is:",
-    "When the dock hides:":
-        "When the bar hides:",
-    "\n- `valcon-desktop bar-hiding autohide`: Show the bar at the top only at the edge. `none` keeps it.":
-        "",
-    "opens with the Valcon OS button":
-        "opens with the falcon in the bar",
-    "- Top bar: appears when the pointer touches the top edge. It has the Valcon OS button on the left, the date and time in the middle, and sound, network and power on the right.":
-        "- Bar: in three pieces along the lower edge. The falcon, which opens the Start menu, and your applications are on the left, the date and time in the middle, and sound, network and power on the right.",
-    "\n- Dock: the applications you use most, at the bottom. It hides when a window needs the space.":
-        "",
-    "move the dock, keep the top bar in view,":
-        "move the bar, choose when it hides,",
-    "- Hide the bar at the top: It appears when the mouse reaches the edge":
-        "- Hide the bar: It appears when the mouse reaches the edge",
-    "- Place of the dock:":
-        "- Place of the bar:",
-    "A falcon of light flies in, lights the Valcon mark and circles it until the desktop is ready.":
-        "Light draws the falcon once, and it stays lit until the desktop is ready, also while Valcon asks for the password of an encrypted disk. A soft gleam that passes over it shows that the computer works.",
-    "### The bar or the dock is gone or stuck":
-        "### The bar is gone or stuck",
-    "- The bar at the top may be hidden. Move the mouse to the upper edge.\n- The dock makes room when a window needs its place.":
-        "- The bar may be hidden. Move the mouse to the lower edge.\n- If it was deleted, `valcon-desktop reset` brings it back, with the rest of the look that Valcon came with.",
-    "The new look — the dock, the thin top bar and the new Start menu — is now the default. What is left for it is a test on more real computers.\nA calmer look, Plume, comes next: dark feathers, warm colors, one bar at the bottom in three pieces, and a Start menu with two columns. This chapter changes when it is finished.":
-        "The new look, called Plume, with the bar in three pieces and the new Start menu, is now the default. For the whole desktop, what is left is a test on real computers.",
+    "press Check now. The first time, that switches CAZO's updates on, so press it once more. Later, `valcon update` in a terminal installs everything too.":
+        "press Check now, then Install all. `valcon update` in a terminal does both.",
+    "- Choose the stick. Valcon starts by itself.":
+        "- Choose the stick. If it is listed twice, take the entry that begins with UEFI. Valcon starts by itself.",
+    "## Programs downloaded for Linux":
+        "Matjon's page Hub takes such a file too, or the folder of a game: drop it there. It shows each step, and keeps what was said about a program that did not run.\n"
+        "## Programs downloaded for Linux",
+    "- `valcon-graphics explain`: Why":
+        "- `valcon-engines install unity`: Add Unity Hub from Unity. `valcon-engines install unreal` adds Unreal Engine from Epic's zip file in Downloads. `remove` takes one away, `status` shows both.\n"
+        "- `valcon-graphics explain`: Why",
 }
+# "Nazron (Recon): from a domain to a report". The assistant finds a part by its name alone, which stands before the colon.
+PLAIN_NAME = re.compile(r"^(#+ \w+) \([\w ]+\):", re.M)
 BLOCKS = {"p", "li", "tr", "dt", "h2", "h3", "h4", "pre", "div"}
 
 
@@ -126,6 +105,7 @@ if __name__ == "__main__":
             title = re.search(r"<h1[^>]*>(.*?)</h1>", path.read_text(), re.S)
             title = re.sub(r"<[^>]+>", "", title[1]).strip().replace("’", "'") if title else path.parent.name
             text = convert(path.read_text())
+            text = PLAIN_NAME.sub(r"\1:", text)
             for old, new in CORRECTIONS.items():
                 if old in text:
                     text = text.replace(old, new)

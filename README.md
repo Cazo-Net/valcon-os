@@ -11,6 +11,8 @@ has been tested only in virtual machines, almost all of it in QEMU. It has been 
 but no test result from there is written down.
 [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) lists what was tested and what is still open.
 
+**To use Valcon, read [the guide](docs/guide.md):** installing it, the first steps, games, updates and help.
+
     cd desktop
     sudo ./build.sh    # builds the image in output-desktop/
     ./run-qemu.sh      # starts it in a virtual machine
@@ -49,7 +51,7 @@ host's bootloader or disks.
 | `cli/` | [The `valcon` command](cli/README.md), which controls the system from the terminal. Its `scan` asks a CAZO server to scan a domain |
 | `packaging/` | [Updates between images](packaging/README.md): builds the packages that bring them, and collects the image's source code |
 | `tests/` | `checks/run.py` runs the tests that need no virtual machine, and GitHub runs it for every pull request ([docs/testing.md](docs/testing.md)). `boot_test.py` is the boot test of the Buildroot system, with its last log and results in `tests/results/`. The desktop's tests are in `desktop/tests/` |
-| `docs/` | [Decisions](docs/decisions.md) about Valcon, [release notes](docs/releases/0.2.0.md), how the tests are run, and design notes of the Buildroot system |
+| `docs/` | [The guide](docs/guide.md) for people who use Valcon, [decisions](docs/decisions.md) about Valcon, [draft release notes](docs/releases/0.2.0.md), how the tests are run, and design notes of the Buildroot system |
 | `lab/` | [Valcon Lab](lab/README.md), an early test that is not part of Valcon |
 | `upstream.env` | The pinned Buildroot version and commit |
 | `external/` | Our Buildroot external tree: configuration, board files, packages |
@@ -77,8 +79,9 @@ server, or in a chat.
 
 Each upstream component keeps its own license. For the desktop image,
 `packaging/collect-sources.py IMAGE.iso OUTPUT_DIR` collects the source code of everything in the image,
-to publish next to it: Debian's packages in the versions that the image has, and the parts from elsewhere
-that `packaging/extra-sources.txt` lists. It stops when a source can't be found. For the Buildroot system, `make legal-info` collects the license texts and sources
+to publish next to it: Debian's packages in the versions that the image has, the parts from elsewhere
+that `packaging/extra-sources.txt` lists, and this repository at the image's commit. It needs the `built-from.txt` that
+the build leaves beside the image, and stops when a source can't be found. For the Buildroot system, `make legal-info` collects the license texts and sources
 in `output/legal-info/`.
 
 Valcon OS's own code, artwork and documentation in this repository are free software: you can
@@ -109,6 +112,12 @@ These files are by others and keep their own licenses:
 - `desktop/desktops/kde/icons/brands/`: the official icons of programs by others, listed there with their
   licenses. They belong to their makers, and the GPL does not cover them. In an installed Valcon the
   notices are in `/usr/share/doc/valcon/copyright`; the license texts that Debian does not have are beside it.
+- `desktop/desktops/kde/includes/usr/share/valcon/lines/`: mostly Tabler Icons, under the MIT license (`LICENSE` there).
+- `desktop/desktops/kde/screencast/` and `screenshot/`: made from parts of KDE's KWin, under its licenses, the GPL 2 and the
+  LGPL 2, or later ones. Each file names its own.
+- `desktop/common/includes/usr/share/alsa/ucm2/valcon-soundwire/`: from ALSA, under a BSD license (`LICENSE` there).
+- `desktop/apps/includes/usr/lib/valcon-apps/valcon_store/art/`: logos of the featured apps, which belong to their makers.
+  `/usr/share/doc/valcon/copyright` names the license of each.
 - `desktop/tests/results/`: screenshots, which also show programs and icons by others.
 
 The license does not give permission to use the names CAZO and Valcon or their logos as

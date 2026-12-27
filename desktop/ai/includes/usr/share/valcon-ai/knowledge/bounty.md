@@ -1,6 +1,6 @@
 # Bug bounties
 Keywords: bug bounty bounties hackerone bugcrowd program reward hunter hunting paid triage submit send report draft key token
-Open "Start a bug bounty" from the launcher. It is part of Nazron and has three tabs: Programs, My bounties and Reports.
+Open "Start a bug bounty" from the Start menu. It is part of Nazron and has three tabs: Programs, My bounties and Reports.
 - Programs: with an API key from HackerOne or Bugcrowd, it lists the programs and reads the scope, rules, rewards and news of the one you choose. Without a key, paste the targets or open HackerOne's CSV file.
 - No scan starts by itself. What is out of scope is never tested, and what is unclear is left out.
 - My bounties: "Look for changes" shows new targets, where few have looked yet. After a second scan, Recon shows what is new since the last one.

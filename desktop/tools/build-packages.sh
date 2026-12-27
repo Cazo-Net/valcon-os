@@ -53,6 +53,10 @@ mkdir -p "$cache"
 # Compiler for BloodHound's web interface; Debian 13's own is too old for it.
 node_url=https://nodejs.org/dist/v22.24.0/node-v22.24.0-linux-x64.tar.xz
 node_pin=d97f6cf3dcda8aac8401ffc168b0e6b6debb387a10816752e40e4bc88de33fa2
+# The makers of ChromeDriver publish the licences of its parts only beside it. ZAP contains the program alone.
+# This has to be the version in ZAP's add-on "webdriverlinux".
+chromedriver_url=https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/linux64/chromedriver-linux64.zip
+chromedriver_pin=98c73c3882ea75f7783d6e746ce5e9d03e81132a28c40394e68a52859acd9fa2
 govulncheck=golang.org/x/vuln/cmd/govulncheck@v1.11.0
 
 wanted() { [ "$only" = "  " ] || [[ $only == *" $1 "* ]]; }
@@ -307,7 +311,7 @@ build_sqlmap() {
 }
 
 build_zaproxy() {
-	local root=$work/root-zaproxy sum url
+	local root=$work/root-zaproxy docs=$work/root-zaproxy/usr/share/doc/zaproxy sum url
 	tool zaproxy
 	homepage=https://www.zaproxy.org
 	download "$origin" "$pin"
@@ -318,6 +322,20 @@ build_zaproxy() {
 		rm "$root/opt/zaproxy/plugin/$(basename "$url" | sed -E 's/-(release|beta|alpha)-.*//')"-*.zap
 		cp "$archive" "$root/opt/zaproxy/plugin/"
 	done < <(sed 's/#.*//; /^$/d' "$here/zap-addons.list")
+	download "$chromedriver_url" "$chromedriver_pin"
+	cmp <(unzip -p "$archive" chromedriver-linux64/chromedriver) \
+		<(unzip -p "$root"/opt/zaproxy/plugin/webdriverlinux-*.zap webdriver/linux/64/chromedriver) ||
+		die "zaproxy: chromedriver_url is not the ChromeDriver in ZAP"
+	mkdir -p "$docs/chromedriver"
+	unzip -qj "$archive" '*/LICENSE.chromedriver' '*/THIRD_PARTY_NOTICES.chromedriver' -d "$docs/chromedriver"
+	cat > "$docs/README" <<-'END'
+		ZAP is under the Apache License 2.0. Its licence and those of its libraries are in
+		/opt/zaproxy/license and inside its add-ons in /opt/zaproxy/plugin.
+		ChromeDriver, in the add-on webdriverlinux: see the folder chromedriver.
+		geckodriver, in the same add-on: Mozilla Public License 2.0, https://mozilla.org/MPL/2.0/.
+		The source code of the parts whose licence requires it comes with the source code of
+		each release of Valcon OS.
+	END
 	# -notel: don't send usage data to the makers of ZAP.
 	printf '#!/bin/sh\nexec /opt/zaproxy/zap.sh -notel "$@"\n' > "$root/usr/bin/zaproxy"
 	chmod 755 "$root/usr/bin/zaproxy"
@@ -325,6 +343,19 @@ build_zaproxy() {
 	rm -rf "$root"
 }
 
+# without_sniffer APP: take the network sniffer for Windows out of Metasploit in the folder APP. It contains
+# microOLAP's Packet Sniffer SDK, which is not free, and whose licence its maker gave to one person.
+# Metasploit compares its files with a list at each start and warns when one is missing, so they leave the list too.
+without_sniffer() {
+	local payloads
+	payloads=$(echo "$1"/vendor/bundle/ruby/*/gems/metasploit-payloads-*)
+	rm "$payloads"/data/meterpreter/ext_server_sniffer.x{64,86}.dll
+	sed -i '/ext_server_sniffer\.x\(64\|86\)\.dll:/d' "$payloads/manifest"
+	openssl dgst -sha3-256 -r "$payloads/manifest" | cut -d' ' -f1 | tr -d '\n' > "$payloads/manifest.uuid"
+}
+
+# Left out: "byakugan", a helper for a debugger on Windows. It contains Microsoft's Detours 2.1, which came without
+# a licence to pass it on.
 build_msfconsole() {
 	local root=$work/root-msfconsole app sums command
 	checkout msfconsole
@@ -332,7 +363,8 @@ build_msfconsole() {
 	app=$root/opt/metasploit-framework
 	mkdir -p "$app" "$root/usr/bin"
 	tar -C "$src" --exclude=./.git --exclude=./.github --exclude=./.complete \
-		--exclude=./spec --exclude=./test --exclude=./docs --exclude=./documentation -c . | tar -x -C "$app"
+		--exclude=./spec --exclude=./test --exclude=./docs --exclude=./documentation \
+		--exclude=./external/source/byakugan -c . | tar -x -C "$app"
 	(
 		cd "$app"
 		git apply "$here/metasploit-gems.patch"
@@ -351,6 +383,7 @@ build_msfconsole() {
 	# where the user starts it: Metasploit then runs Ruby code from a "lib" folder there, such
 	# as one in a downloaded archive, and crashes in "/".
 	touch "$app/config.ru"
+	without_sniffer "$app"
 	# Leave out compiler output and downloaded archives, which are not used at run time.
 	rm -rf "$app/vendor/cache" "$app"/vendor/bundle/ruby/*/cache
 	find "$app/vendor/bundle" \( -name '*.o' -o -name gem_make.out -o -name mkmf.log \) -delete
@@ -402,6 +435,9 @@ build_bloodhound() {
 		check_flaws bloodhound ./cmd/api/src/cmd/bhapi
 		mkdir -p "$root/usr/share/doc/bloodhound/licences"
 		cp LICENSE "$root/usr/share/doc/bloodhound/licences/"
+		node "$here/bloodhound/licences.js" "$root/usr/share/doc/bloodhound/licences/web-page"
+		echo "SharpHound and SharpHoundCommon are under the GNU GPL 3, in /usr/share/common-licenses/GPL-3. Their source code comes with the source code of each release of Valcon OS." \
+			> "$root/usr/share/doc/bloodhound/licences/SharpHound.txt"
 		go_licences "$lib/bhapi" "$dir" "$root/usr/share/doc/bloodhound/licences"
 	)
 	install -m 755 "$here/bloodhound/bloodhound.sh" "$root/usr/bin/bloodhound"
@@ -430,7 +466,7 @@ if [ -n "${SNAPSHOT:-}" ]; then
 fi
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends golang-go gcc g++ make git ca-certificates curl jq \
-	cpio xz-utils libpcap-dev ruby ruby-dev ruby-bundler libpq-dev libsqlite3-dev libyaml-dev \
+	cpio xz-utils unzip openssl libpcap-dev ruby ruby-dev ruby-bundler libpq-dev libsqlite3-dev libyaml-dev \
 	zlib1g-dev libssl-dev libffi-dev pkgconf >/dev/null
 check_debian
 

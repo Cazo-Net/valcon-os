@@ -204,7 +204,7 @@ class Reward(QWidget):
         paint.drawText(QRectF(15, 40, room, 28), Middle, QFontMetrics(font).elidedText(self.amount, Dots, room))
 
 
-class ReportRow(QAbstractButton):
+class ReportRow(surface.Reached, QAbstractButton):
     """A report: how serious it is, its title, where it went, and how it stands."""
 
     def __init__(self, title, note, severity="", state="", tone="", paid="", action=None):

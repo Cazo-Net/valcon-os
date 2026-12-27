@@ -11,13 +11,13 @@ All three are tested in virtual machines. So far, Valcon has been installed on o
 ## Check the download
 ### Windows, in PowerShell
 ```
-Get-FileHash valcon-0.1.0-alpha-vmware.zip
+Get-FileHash valcon-0.2.0-vmware.zip
 ```
 Use the name of the file you downloaded. Compare the result with the list of checksums. If they differ, download the file again.
 ### Linux
 Put the list of checksums in the same folder as the file, and run
 ```
-sha256sum -c --ignore-missing valcon-0.1.0-alpha.sha256
+sha256sum -c --ignore-missing valcon-0.2.0.sha256
 ```
 It should print the file's name, then `OK`.
 ## In a virtual machine
@@ -26,7 +26,7 @@ For VMware and VirtualBox there is a ready-made machine, so you don't install an
 Use the original image as the CD of a virtual machine for 64-bit Debian, with 4 GB of memory and 4 processors. This starts it in QEMU on Linux, without access to any of your disks
 ```
 qemu-system-x86_64 -accel kvm -cpu host -m 4G -smp 4 \
-  -cdrom valcon-desktop-0.1.0-alpha-amd64.iso -boot d \
+  -cdrom valcon-desktop-0.2.0-amd64.iso -boot d \
   -device virtio-vga,xres=1920,yres=1080 \
   -device virtio-tablet-pci \
   -nic user,model=virtio-net-pci
@@ -34,10 +34,10 @@ qemu-system-x86_64 -accel kvm -cpu host -m 4G -smp 4 \
 ## From a USB stick
 - Write the original image to the stick. The download page has the steps for Windows, Mac and Linux. This erases everything on the stick.
 - Restart the PC and open its start menu. The key is often F12, F9, F8 or Esc.
-- Choose the stick. Valcon starts by itself.
+- Choose the stick. If it is listed twice, take the entry that begins with UEFI. Valcon starts by itself.
 Trying it installs nothing. Take the stick out and restart to get your usual system back.
 ### Keep your files on the stick
-Without this, everything is gone after a shutdown. Open USB Storage from the launcher and choose a passphrase. From the next start on, your files, settings, networks and added apps stay on the stick, encrypted.
+Without this, everything is gone after a shutdown. Open USB Storage from the Start menu and choose a passphrase. From the next start on, your files, settings, networks and added apps stay on the stick, encrypted.
 - Use a stick of 16 GB or more, written with balenaEtcher.
 - Choose a passphrase that is hard to guess. It needs at least 12 characters. Four or more unrelated words work well. Nobody can recover it.
 - Valcon asks for it at every start. To start without your files, press Enter without typing it.
@@ -73,11 +73,12 @@ sudo apt update
 sudo apt install tmux
 ```
 In a virtual machine or on a disk, added software stays. When Valcon runs from the original image, it is gone after a shutdown, unless you keep your files on the stick.
-The Matjon finds, installs and removes apps with a click.
+Matjon, the store, finds, installs and removes apps with a click.
 ## Updates
 Valcon gets its updates from two places.
 - Debian updates the base system, the desktop and Firefox. An installed Valcon gets Debian's security updates by itself every day. You install the rest in Settings, Security, Updates, with Install all, or with `sudo apt update && sudo apt upgrade` in a terminal. It never restarts by itself.
-- CAZO updates Valcon's own parts, because Debian doesn't carry them. Each update is signed, so your computer refuses anything that CAZO did not make. The first one came out on 24 December 2026, and the newest on 25 December. To get them, open Settings, Security, Updates, and press Check now. The first time, that switches CAZO's updates on, so press it once more. Later, `valcon update` in a terminal installs everything too. The documentation describes the newest update, so install it if something here is missing on your computer.
+- CAZO updates Valcon's own parts, because Debian doesn't carry them. Each update is signed, so your computer refuses anything that CAZO did not make. To get them, open Settings, Security, Updates, and press Check now, then Install all. `valcon update` in a terminal does both. The documentation describes the newest update, so install it if something here is missing on your computer.
+From 0.1.0-alpha to 0.2.0 there is no update. The two differ too much. Copy your files to another disk, then install 0.2.0 from its image, or use its ready-made machine. Later updates of 0.2.0 install as described here.
 On a USB stick, Valcon updates itself only when it keeps your files there. Otherwise you get newer software by writing a newer image.
 ### Undo an update
 Valcon keeps the system as it was before every update. If something breaks, open Settings, then Security and Updates, and press Go back beside the update. Then restart. Your files, accounts and passwords stay as they are now.

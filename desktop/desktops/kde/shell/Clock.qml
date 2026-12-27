@@ -42,7 +42,10 @@ MouseArea {
 
     Accessible.role: Accessible.Button
     Accessible.onPressAction: root.expanded = !root.expanded
+    activeFocusOnTab: true
     Keys.onReturnPressed: root.expanded = !root.expanded
+    Keys.onEnterPressed: root.expanded = !root.expanded
+    Keys.onSpacePressed: root.expanded = !root.expanded
     onPressed: wasExpanded = root.expanded
     onClicked: root.expanded = !wasExpanded
 
@@ -72,6 +75,7 @@ MouseArea {
         anchors { fill: parent; margins: main.vertical || main.height < 40 ? 0 : 5 }
         radius: 10
         color: Qt.alpha(Kirigami.Theme.textColor, root.expanded ? 0.12 : main.containsMouse || main.activeFocus ? 0.07 : 0)
+        border { width: main.activeFocus ? 2 : 0; color: Kirigami.Theme.highlightColor }
     }
     Loader {
         id: content

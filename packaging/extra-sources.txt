@@ -2,13 +2,22 @@
 #
 #   part | sha256 | file name | address
 #
-# "part" is a package name, or "image" for something build.sh copies into every image.
+# "part" is a package name, or "image" for something build.sh copies into every image. "NAME VERSION" is one
+# version of a source package of Debian's, for what was built into a program and has left Debian's lists since.
 # Use "-" for the checksum and file name when no source has to be collected, and give the
 # reason in place of the address. A package that is in neither Debian nor this list stops
 # collect-sources.py, so nothing is left out by accident.
-valcon-archive-keyring | - | - | Valcon's own, in this repository
-valcon-cli | - | - | Valcon's own, in this repository
+valcon-archive-keyring | - | - | Valcon's own, in the source of valcon-os
+valcon-cli | - | - | Valcon's own, in the source of valcon-os
+valcon-opencl-icd | - | - | Valcon's own, in the source of valcon-os
 image | - | - | Krohnkite 0.9.9.2 (window tiling), MIT licence, which does not require source: https://github.com/anametologin/krohnkite
+image | - | - | Hanken Grotesk (the font of the desktop, there called Hanken Valcon), SIL Open Font License 1.1, which does not require source: https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/hankengrotesk
+image | - | - | Huihui-Qwen3-4B-abliterated-v2 (the model of the Hakyon assistant), Apache License 2.0, which does not require source: https://huggingface.co/huihui-ai/Huihui-Qwen3-4B-abliterated-v2
+
+# Built into Debian's virtiofsd. Debian 13 has a newer one since, with which virtiofsd was not built again.
+rust-time 0.3.37-1 | 3e586988a4083126d2c8b70eca34fe0e659d5ee3ad2c2da2d9ffba07e80e4981 | rust-time_0.3.37-1.dsc | https://snapshot.debian.org/archive/debian/20260201T000000Z/pool/main/r/rust-time/rust-time_0.3.37-1.dsc
+rust-time 0.3.37-1 | 35e7868883861bd0e56d9ac6efcaaca0d6d5d82a2a7ec8209ff492c07cf37b21 | rust-time_0.3.37.orig.tar.gz | https://snapshot.debian.org/archive/debian/20260201T000000Z/pool/main/r/rust-time/rust-time_0.3.37.orig.tar.gz
+rust-time 0.3.37-1 | 3b47e32ebf5e80ad6c10168500ae1c8f6c5edef146eba36a78a0d89eb08f31de | rust-time_0.3.37-1.debian.tar.xz | https://snapshot.debian.org/archive/debian/20260201T000000Z/pool/main/r/rust-time/rust-time_0.3.37-1.debian.tar.xz
 
 # ClamAV for Valcon Inspector, see desktop/inspector/clamav/build.sh, which is also part of
 # its source.
@@ -58,11 +67,25 @@ libkf6iconwidgets6 | - | - | built from the source listed for libkf6iconthemes6
 xdg-desktop-portal-kde | 0c2bdc572a6f40ee45d1bda090ed742551b0ca348c469ba1470f8745395a6cf8 | xdg-desktop-portal-kde_6.3.5.orig.tar.xz | https://snapshot.debian.org/archive/debian/20261220T000000Z/pool/main/x/xdg-desktop-portal-kde/xdg-desktop-portal-kde_6.3.5.orig.tar.xz
 xdg-desktop-portal-kde | 866f3467242be251678a5d2fb6b31331b377a784dd7663e49c91270ff42344be | xdg-desktop-portal-kde_6.3.5-1.debian.tar.xz | https://snapshot.debian.org/archive/debian/20261220T000000Z/pool/main/x/xdg-desktop-portal-kde/xdg-desktop-portal-kde_6.3.5-1.debian.tar.xz
 
+# KDE Connect with fixes, see desktop/settings/kdeconnect/build.sh, which is also part of its source.
+kdeconnect | 4c65e473a57e4e1ffc999838adb5b1aa01a85534b0e46997ab42abda17ccd1b5 | kdeconnect_25.04.2.orig.tar.xz | https://snapshot.debian.org/archive/debian/20261220T000000Z/pool/main/k/kdeconnect/kdeconnect_25.04.2.orig.tar.xz
+kdeconnect | d210d0ef2addf9f42e74dced9a80dc9fa1139a7c71104d4096a1f02095b6a6b4 | kdeconnect_25.04.2-1+deb13u1.debian.tar.xz | https://snapshot.debian.org/archive/debian/20261220T000000Z/pool/main/k/kdeconnect/kdeconnect_25.04.2-1+deb13u1.debian.tar.xz
+kdeconnect-libs | - | - | built from the source listed for kdeconnect
+qml6-module-org-kde-kdeconnect | - | - | built from the source listed for kdeconnect
+
+# The assistant's model server: llama.cpp from Debian's source package, see desktop/ai/runtime/build.sh.
+valcon-ai-runtime | 87cb77fd756841d039532370ff466dba10261c6968fccc00f2a8f037ee42c90e | llama.cpp_1.1.0+dfsg.orig.tar.xz | https://snapshot.debian.org/archive/debian/20261220T000000Z/pool/main/l/llama.cpp/llama.cpp_1.1.0+dfsg.orig.tar.xz
+valcon-ai-runtime | 6574c37f38b508ff3ebb146bb7382f794486816d17f9394489b006b0ead7b658 | llama.cpp_1.1.0+dfsg-2.debian.tar.xz | https://snapshot.debian.org/archive/debian/20261220T000000Z/pool/main/l/llama.cpp/llama.cpp_1.1.0+dfsg-2.debian.tar.xz
+
+# xwayland-satellite with two fixes, for Client mode, see desktop/recon/x11, which is also part of its source. It is
+# under the MPL 2.0. None of the libraries that fetch.py adds has a licence that requires source.
+valcon-xwayland-satellite | 8b32873d7d740143ce9efa3cfb43c17d0176b89d2e8ffaa497db709f154fc478 | xwayland-satellite-0.8.3.tar.gz | https://github.com/Supreeeme/xwayland-satellite/archive/refs/tags/v0.8.3.tar.gz
+
 # The attack surface tools, see desktop/tools. Their own source code comes from the sources/
 # folder that desktop/tools/build-packages.sh writes: pass it with --add. ZAP is under the
 # Apache licence, so only the parts below need their source: LGPL, GPL, CDDL and MPL libraries,
 # and the MPL parts of geckodriver and Selenium Manager.
-valcon-tools | - | - | Valcon's own, in this repository
+valcon-tools | - | - | Valcon's own, in the source of valcon-os
 nuclei-templates | - | - | MIT licence; the package is the source: https://github.com/projectdiscovery/nuclei-templates
 seclists | - | - | MIT licence; the package is the source: https://github.com/danielmiessler/SecLists
 zaproxy | 9c9d5a1fd8af4a376cc33d7e816a13f8ce127d52101f5dbc8061fb595397bea0 | apple-flat-package-0.20.0.crate | https://static.crates.io/crates/apple-flat-package/apple-flat-package-0.20.0.crate

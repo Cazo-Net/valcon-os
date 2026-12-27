@@ -129,7 +129,7 @@ Think of what lies elsewhere: a vault in `~/Vaults`, your backups, `~/.local/sha
 
 ## I can't find a client's vault in Lokron
 Keywords: vault missing not in list lost vault client vault where disappeared empty list open another folder evidence notes gone
-It is probably still there. Lokron from the launcher lists only the vaults in `~/Vaults`. A vault that you made from the window of Client mode is in `~/engagements/NAME/vaults`. Open Client mode, choose the client and press "Vault". Or press "Open another folder" in Lokron and choose the vault's folder, the one with the file `vault.json`.
+It is probably still there. Lokron from the Start menu lists only the vaults in `~/Vaults`. A vault that you made from the window of Client mode is in `~/engagements/NAME/vaults`. Open Client mode, choose the client and press "Vault". Or press "Open another folder" in Lokron and choose the vault's folder, the one with the file `vault.json`.
 
 ## Can I move a vault to another computer or share it?
 Keywords: copy vault transfer share vault colleague another computer usb send vault password backup move evidence hand over

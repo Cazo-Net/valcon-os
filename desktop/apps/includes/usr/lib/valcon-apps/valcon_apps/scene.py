@@ -445,7 +445,7 @@ class Main(Press):
         fill.setColorAt(1, surface.mix(tones.accent, QColor("white"), .08 if self.lit() else 0))
         p.fillPath(path, fill)
         if self.ringed:
-            p.setPen(QPen(tones.loud, 1.5))
+            p.setPen(QPen(tones.ink, 1.5))
             p.drawPath(surface.outline(box.adjusted(1.5, 1.5, -1.5, -1.5), surface.SMALL * u - 1, surface.SMALL_CUT * u))
         p.setPen(tones.ink)
         p.drawText(box, Align.AlignCenter, self.text())

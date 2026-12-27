@@ -163,6 +163,11 @@ PlasmoidItem {
 
         Accessible.name: "Quick panel"
         Accessible.role: Accessible.Button
+        Accessible.onPressAction: root.expanded = !root.expanded
+        activeFocusOnTab: true
+        Keys.onReturnPressed: root.expanded = !root.expanded
+        Keys.onEnterPressed: root.expanded = !root.expanded
+        Keys.onSpacePressed: root.expanded = !root.expanded
         hoverEnabled: true
         implicitWidth: root.upright ? Kirigami.Units.iconSizes.smallMedium : row.implicitWidth + Kirigami.Units.smallSpacing
         implicitHeight: row.implicitHeight + Kirigami.Units.smallSpacing * 2
@@ -182,8 +187,8 @@ PlasmoidItem {
             width: Math.min(parent.width, root.upright ? 46 : row.width + 12)
             height: root.upright ? parent.height : Math.min(parent.height, 34)
             radius: 10
-            color: Kirigami.Theme.textColor
-            opacity: root.expanded ? 0.12 : icons.containsMouse ? 0.08 : 0
+            color: Qt.alpha(Kirigami.Theme.textColor, root.expanded ? 0.12 : icons.containsMouse || icons.activeFocus ? 0.08 : 0)
+            border { width: icons.activeFocus ? 2 : 0; color: Kirigami.Theme.highlightColor }
         }
         GridLayout {
             id: row

@@ -41,6 +41,7 @@ class Window(QWidget):
         self.narrow = False
         self.search = QLineEdit()
         self.search.setPlaceholderText("Search settings")
+        self.search.setAccessibleName("Search settings")
         self.search.setClearButtonEnabled(True)
         self.search.addAction(QIcon.fromTheme("edit-find"), QLineEdit.ActionPosition.LeadingPosition)
         self.search.textChanged.connect(self.find)

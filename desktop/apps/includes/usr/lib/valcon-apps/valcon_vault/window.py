@@ -162,7 +162,7 @@ class Window(ui.ThemeWatch, QMainWindow):
     # The list of vaults, and a new one
 
     def make_start(self):
-        self.vaults = ui.rows(large=True)
+        self.vaults = ui.rows("Vaults", large=True)
         self.vaults.itemActivated.connect(lambda i: self.ask_password(i.data(Qt.ItemDataRole.UserRole)))
         self.vaults.itemClicked.connect(lambda i: self.ask_password(i.data(Qt.ItemDataRole.UserRole)))
         self.name, self.first, self.second = QLineEdit(), QLineEdit(), QLineEdit()
@@ -276,6 +276,7 @@ class Window(ui.ThemeWatch, QMainWindow):
         self.password = QLineEdit()
         self.password.setEchoMode(QLineEdit.EchoMode.Password)
         self.password.setPlaceholderText("Password")
+        self.password.setAccessibleName("Password")
         self.password.returnPressed.connect(self.unlock)
         self.unlock_button = surface.Button("Unlock", self.unlock, main=True)
         self.password.setMaximumWidth(360)
@@ -356,10 +357,11 @@ class Window(ui.ThemeWatch, QMainWindow):
     def make_main(self):
         self.search = QLineEdit()
         self.search.setPlaceholderText("Search titles, text and file names")
+        self.search.setAccessibleName("Search titles, text and file names")
         self.search.setClearButtonEnabled(True)
         self.search.addAction(QIcon.fromTheme("edit-find"), QLineEdit.ActionPosition.LeadingPosition)
         self.search.textChanged.connect(lambda: self.fill(searching=True))
-        self.list = ui.rows()
+        self.list = ui.rows("Entries")
         self.list.currentItemChanged.connect(lambda item, _old: self.pick(item.data(Qt.ItemDataRole.UserRole) if item else None))
         more = QMenu(self)
         for text, icon, act in (("Activity record", "view-history", self.show_log), ("Check for damage", "dialog-ok-apply", self.check),
@@ -438,7 +440,7 @@ class Window(ui.ThemeWatch, QMainWindow):
             item = QListWidgetItem(QIcon.fromTheme("mail-attachment" if e["files"] else "text-x-generic"), ui.plain(e["title"]) or NEW)
             item.setData(Qt.ItemDataRole.UserRole, e["id"])
             n = len(e["files"])
-            item.setData(ui.Rows.NOTE, date(e["changed"]) + (f"  ·  {n} file{'s' if n > 1 else ''}" if n else ""))
+            ui.describe(item, date(e["changed"]) + (f"  ·  {n} file{'s' if n > 1 else ''}" if n else ""))
             self.list.addItem(item)
             if e["id"] == choose:
                 self.list.setCurrentItem(item)

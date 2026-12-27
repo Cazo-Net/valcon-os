@@ -25,6 +25,7 @@ MouseArea {
     onClicked: mouse => mouse.button === Qt.RightButton ? sheet.menu(tile, mouse.x, mouse.y) : start()
     Accessible.role: Accessible.MenuItem
     Accessible.name: entry.display ?? ""
+    Accessible.onPressAction: start()
 
     // It can be dragged to the desktop.
     property point from

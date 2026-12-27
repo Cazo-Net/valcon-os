@@ -5,6 +5,9 @@
 
 Needs python3-pyside6, numpy, scipy and pillow. The distance to a logo's edge gives the glass its
 rounded shape. Its slopes then mirror a light above and a weaker one below. It is ivory, as all of Plume.
+
+Blender allows its logo only unchanged and in its own colours (https://www.blender.org/about/logo/). So that
+picture is the icon of Debian's package blender-data, as it is.
 """
 
 import sys
@@ -127,6 +130,17 @@ def make(name, parts, disc=None):
     Image.fromarray((np.dstack([rgb, a]) * 255 + 0.5).clip(0, 255).astype("uint8")).save(f"{OUT}/{name}.webp", quality=88, method=6)
 
 
+def unchanged(name, path, size):
+    """An icon as its makers drew it."""
+    im = QImage(W, H, QImage.Format.Format_RGBA8888)
+    im.fill(0)
+    p = QPainter(im)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    QSvgRenderer(path).render(p, QRectF((W - size) / 2, (H - size) / 2, size, size))
+    p.end()
+    Image.frombuffer("RGBA", (W, H), bytes(im.constBits())).save(f"{OUT}/{name}.webp", lossless=True, method=6)
+
+
 def arcs(p):
     for cx, cy, start in ((W / 2 + 144, H / 2 - 192, 0), (W / 2 - 144, H / 2 + 192, 180)):
         for r in (62, 103, 144):
@@ -153,7 +167,6 @@ if __name__ == "__main__":
     want = sys.argv[3:]
     todo = {"obs": lambda: make("obs", [(mask(arcs), 7), (mask(svg(sw, 2 * R * 0.97)), 12), (mask(ring), 11)], disc=R - 8)}
     for n, f, s, b in (
-        ("blender", "blender.svg", 470, 17),
         ("krita", "krita.svg", 450, 14),
         ("wireshark", "wireshark.svg", 450, 18),
         ("inkscape", "inkscape.svg", 460, 14),
@@ -161,5 +174,6 @@ if __name__ == "__main__":
         ("godot", "godotengine.svg", 450, 15),
     ):
         todo[n] = lambda n=n, f=f, s=s, b=b: make(n, [(mask(svg(f, s)), b)])
+    todo["blender"] = lambda: unchanged("blender", "/usr/share/icons/hicolor/scalable/apps/blender.svg", 500)
     for n in want or todo:
         todo[n]()

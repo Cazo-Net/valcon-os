@@ -175,6 +175,7 @@ class Gallery(ui.ThemeWatch, QMainWindow):
         self.field.addAction(QIcon.fromTheme("search"), QLineEdit.ActionPosition.LeadingPosition)
         self.field.textChanged.connect(self.search)
         self.list = QListWidget()
+        self.list.setAccessibleName("Screenshots")
         self.list.setViewMode(QListWidget.ViewMode.IconMode)
         self.list.setMovement(QListWidget.Movement.Static)
         self.list.setResizeMode(QListWidget.ResizeMode.Adjust)

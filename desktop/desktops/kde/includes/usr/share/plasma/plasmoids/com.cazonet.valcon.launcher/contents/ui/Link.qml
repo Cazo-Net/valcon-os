@@ -24,6 +24,7 @@ MouseArea {
     onClicked: start()
     Accessible.role: Accessible.MenuItem
     Accessible.name: text
+    Accessible.onPressAction: start()
 
     Rectangle {
         anchors { fill: parent; topMargin: 1; bottomMargin: 1 }

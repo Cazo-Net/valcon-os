@@ -79,8 +79,8 @@ class Tones:
         self.dark = self.window.lightness() < 128
         self.loud = mix(self.text, QColor("white" if self.dark else "black"), .55)     # for large words
         self.soft = mix(self.window, self.text, .68 if self.dark else .74)
-        # This one can just be read well, also on a card: a contrast of 4.5 to 1
-        self.quiet = mix(self.window, self.text, .56 if self.dark else .65)
+        # This one can just be read well, also on a card under the pointer: a contrast of 4.5 to 1
+        self.quiet = mix(self.window, self.text, .61 if self.dark else .69)
         self.top = self.over(.062) if self.dark else paper
         self.bottom = self.over(.026) if self.dark else mix(paper, self.window, .3)
         self.edge = self.over(.115 if self.dark else .14)
@@ -332,7 +332,7 @@ class Button(Reached, QAbstractButton):
             paint.drawPath(path)
             ink = tones.loud
         if self.reached():
-            paint.setPen(QPen(tones.loud if self.main else tones.accent, 1.5))
+            paint.setPen(QPen(tones.ink if self.main else tones.accent, 1.5))     # on the accent color only its ink stands out
             paint.setBrush(Qt.BrushStyle.NoBrush)
             paint.drawPath(outline(box.adjusted(1.5, 1.5, -1.5, -1.5), SMALL - 1, SMALL_CUT))
         if self.icon_name:
@@ -397,6 +397,14 @@ class Hero(QWidget):
         self.picture = picture
         self.setMinimumHeight(height)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+
+    def event(self, event):
+        """Words that may not take the whole width get the height that they need, so that large text makes the card higher."""
+        if event.type() in (event.Type.LayoutRequest, event.Type.Resize):
+            for label in self.findChildren(Words):
+                if label.wordWrap() and label.maximumWidth() < 5000:
+                    label.setMinimumHeight(max(0, label.heightForWidth(min(label.maximumWidth(), max(100, self.width() - 72)))))
+        return super().event(event)
 
     def draw_picture(self, paint, box, tones):
         """The picture, at the end of the card. The card's outline cuts it."""
@@ -669,6 +677,9 @@ class Switch(Reached, QAbstractButton):
         paint.fillPath(path, fill)
         paint.setPen(QPen(tones.loud if self.reached() else mix(tones.over(.24), tones.accent, on), 1))
         paint.drawPath(path)
+        if self.reached() and on > .5:      # around the accent color a bright line can't be seen
+            paint.setPen(QPen(tones.ink, 1.2))
+            paint.drawPath(outline(track.adjusted(1.7, 1.7, -1.7, -1.7), 9.8))
         paint.fillPath(outline(QRectF(track.left() + 3 + 20 * on, track.top() + 3, 17, 17), 8.5), mix(tones.soft, tones.ink, on))
 
 
@@ -951,6 +962,11 @@ class Scroll(QScrollArea):
         self.place_bar()
 
 
+def by_keyboard(state):
+    """Whether an item of a list has the keyboard, for people who use it."""
+    return bool(state & QStyle.StateFlag.State_HasFocus and state & QStyle.StateFlag.State_KeyboardFocusChange)
+
+
 class Entry(QStyledItemDelegate):
     """One group in the list: a drawing and its name, with light on the open one."""
 
@@ -963,7 +979,7 @@ class Entry(QStyledItemDelegate):
         box = QRectF(option.rect).adjusted(10, 2, -10, -2)
         picked = bool(option.state & QStyle.StateFlag.State_Selected)
         if picked:
-            sheet(paint, box, tones, 10, 11, warm=.16)
+            sheet(paint, box, tones, 10, 11, warm=.16, focus=by_keyboard(option.state))
         elif option.state & QStyle.StateFlag.State_MouseOver:
             paint.setRenderHint(QPainter.RenderHint.Antialiasing)
             paint.fillPath(outline(box, 10, 11), faint(tones.text, .06))
