@@ -5,10 +5,12 @@ Runs the assistant's own tests inside the image, changes the desktop's look thro
 and undoes each change, then opens its window, waits for the real model to load and asks it one
 question there. Without KVM the processor is emulated and the model
 may not finish an answer in time; that check is then recorded as not done, not as passed.
-Results go to tests/results-ai/.
+Results go to tests/results-ai/. Exit 0 means all requested checks passed, 1 means failure,
+and 2 means incomplete. A --look-only run covers appearance only.
 """
-import argparse, base64, json, pathlib, sys, time, tomllib
+import argparse, base64, pathlib, sys, time, tomllib
 
+import ai_evidence
 from desktop_test import DESKTOP_READY, HERE, KVM, TOP, VERSION, VM
 
 TESTS = TOP / "desktop/ai/tests"
@@ -39,6 +41,7 @@ def main():
     p.add_argument("--answer-wait", type=int, default=300 if KVM else 1800, help="seconds to wait for an answer")
     a = p.parse_args()
     a.results.mkdir(parents=True, exist_ok=True)
+    ai_evidence.begin(a.results, a.look_only)
     slow = 1 if KVM else 6
     checks = []
 
@@ -180,16 +183,18 @@ def main():
             rc, _ = vm.run("pgrep -x llama-server")
             check("The model stops with the window", rc != 0)
         vm.serial.sendall(b"sudo poweroff\n")
-        vm.proc.wait(180 * slow)
+        rc = vm.proc.wait(180 * slow)
+        mode = "desktop appearance only" if a.look_only else "full assistant"
+        check("Test finished", rc == 0, f"{mode}, QEMU exit {rc}")
     except Exception as e:
         check("Test finished", False, repr(e))
         vm.screenshot("error")
     finally:
         vm.proc.kill()
-        (a.results / "results.json").write_text(json.dumps(checks, indent=2) + "\n")
+    ai_evidence.save(a.results, checks)
     done = [c for c in checks if c["passed"] is not None]
     print(f"{sum(c['passed'] for c in done)} of {len(done)} checks passed, {len(checks) - len(done)} not done")
-    sys.exit(not all(c["passed"] for c in done))
+    sys.exit(ai_evidence.exit_status(checks))
 
 
 if __name__ == "__main__":
