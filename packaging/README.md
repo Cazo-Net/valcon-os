@@ -96,6 +96,20 @@ Debian's repairs by itself. For a tool, raise its version in `tools.list`, or th
 `zap-addons.list`, see [`../desktop/tools/README.md`](../desktop/tools/README.md). It compares versions only, so a hole
 can be in a part that Valcon doesn't use. `CHECK_FLAWS=1`, described there, says more about Go programs.
 
+## Check the release files together
+
+After making the ISO, both VM archives and the saved image list, run:
+
+    ./check-release.py ../output-desktop images
+
+The checker compares their SHA-256 records, the build's commit and settings, and the pictures archive.
+It needs the VM archives' `.zip.from` records. Once the image and VM test reports are available, also run:
+
+    ./check-release.py ../output-desktop images --image-report /path/image-report.json --vmware-report /path/vmware/results.json --virtualbox-report /path/virtualbox/results.json
+
+Omitted reports are marked NOT CHECKED. This checks that the supplied evidence matches the same files;
+it does not replace the actual image, native VM, hardware, update and source checks or authorize signing and publication.
+
 ## Publish it
 
 Only when CAZO says so. The steps to sign and upload are in the update server's own repository. Three updates of

@@ -30,6 +30,9 @@ firmware-realtek
 firmware-sof-signed
 firmware-zd1211
 alsa-ucm-conf
+# Sets up the speakers and microphones of a sound card at the start, by the tables in alsa-ucm-conf. PipeWire leaves
+# that to it. Without it, some laptops stay silent or far too quiet.
+alsa-utils
 power-profiles-daemon
 upower
 # Keeps Intel laptops from getting hot, by their maker's own tables, so that they don't have to slow down hard

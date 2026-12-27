@@ -44,7 +44,7 @@ class StartLock(unittest.TestCase):
         script = (FILES / "etc/grub.d/46_valcon-lock").read_text()
         self.script = self.folder / "46"
         self.script.write_text(script.replace('"/etc/valcon-start/lock"', repr(str(self.lock))))
-        for name, value in (("LOCK", self.lock), ("MENU", self.menu)):
+        for name, value in (("LOCK", self.lock), ("MENU", self.menu), ("UNDO", self.folder / "undo")):
             patch = mock.patch.object(s, name, value)
             patch.start()
             self.addCleanup(patch.stop)
@@ -77,6 +77,21 @@ class StartLock(unittest.TestCase):
         with mock.patch.object(s, "make_menu", return_value=False), self.assertRaises(SystemExit):
             s.turn(True)
         self.assertFalse(self.lock.exists())
+
+    def test_the_menus_of_earlier_systems(self):
+        """If they can't get the lock, there is none: going back would open the menu again."""
+        (self.folder / "before").write_text(MENU)
+        with mock.patch.object(s, "make_menu", self.make):
+            s.UNDO.write_text(f"#!/bin/sh\necho $1 >> {self.folder}/called\n")
+            s.UNDO.chmod(0o755)
+            s.turn(True)
+            s.turn(False)
+            self.assertEqual((self.folder / "called").read_text(), "lock-menus\n" * 2)
+            s.UNDO.write_text("#!/bin/sh\nexit 1\n")
+            with self.assertRaises(SystemExit):
+                s.turn(True)
+            self.assertFalse(self.lock.exists())
+            self.assertFalse(s.locked(self.menu.read_text()))
 
     def test_an_entry_that_asks_is_no_lock(self):
         self.assertFalse(s.locked("password_pbkdf2 1 grub.x\n" + MENU))

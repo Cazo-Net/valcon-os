@@ -13,6 +13,8 @@ while [ $# -gt 0 ]; do
 	esac
 	shift
 done
+# These have no a to z for the user name and the password, but the installer does not know it.
+case $layout in iq | np | brai) layout=us,$layout variant=,$variant options=grp:alt_shift_toggle ;; esac
 exec runuser -u "$SUDO_USER" -- env HOME="$(getent passwd "$SUDO_USER" | cut -d: -f6)" \
 	XDG_CONFIG_HOME= DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$SUDO_UID/bus" \
 	sh -c '
@@ -22,5 +24,6 @@ exec runuser -u "$SUDO_USER" -- env HOME="$(getent passwd "$SUDO_USER" | cut -d:
 		set_key LayoutList "$2"
 		set_key VariantList "$3"
 		set_key Options "$4"
+		set_key ResetOldOptions true	# or KWin leaves the options out
 		dbus-send --session --type=signal /Layouts org.kde.keyboard.reloadConfig
 	' sh "$model" "$layout" "$variant" "$options"

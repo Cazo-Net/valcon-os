@@ -259,6 +259,10 @@ def main():
                          "ls /etc/systemd/system/multi-user.target.wants /etc/systemd/system/graphical.target.wants"
                          " | grep -E 'ModemManager|accounts|e2scrub|power-prof|switcheroo|thermald|udisks|unattended'")
         check("Services that can wait start after the login screen", out.split() == ["active", "active", "7"], " ".join(out.split()))
+        # Without these, some laptops stay silent, and no virtual machine shows it.
+        rc, out = vm.run("test -x /usr/sbin/alsactl && test -e /usr/lib/systemd/system/sound.target.wants/alsa-restore.service"
+                         " && dpkg-query -W alsa-ucm-conf libasound2t64")
+        check("Sound cards are set up at the start, with the newest tables", rc == 0 and out.count("~bpo13+") == 2, out[:200])
         rc, out = vm.run("journalctl --user -b -o cat -u plasma-ksplash.service")
         check("The loading screen stays until the bars are there", rc == 0 and "Finished" in out and "bars came in time" not in out, out[-200:])
         # A desktop that redraws itself while nothing happens fills a processor and empties a battery.

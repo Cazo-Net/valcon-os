@@ -336,10 +336,18 @@ removed again:
 
 ## Test
 
+    python3 tests/image_test.py --iso valcon-desktop-0.2.0-amd64.iso --work /var/tmp/vm
+
+This one command tests a finished image: its checksum, the live desktop, an installation to an empty
+virtual disk, and the first start from that disk. It ends with "PASSED" or "FAILED" and puts all checks and
+screenshots into `index.html` in a new folder in `output-image-test/`. Add `--firmware bios secureboot` to
+install in both ways, and `--whole` to also update, undo, break and repair the installed system. Without KVM
+it takes one to two hours. It runs the two tests below, which also work alone:
+
     python3 tests/desktop_test.py                                # BIOS
     python3 tests/desktop_test.py --uefi /usr/share/ovmf/OVMF.fd # UEFI
 
-It boots the ISO, checks the desktop over a serial console and saves the results, the
+The first boots the ISO, checks the desktop over a serial console and saves the results, the
 serial log and screenshots of the virtual display in `tests/results/`.
 `tests/customize_test.py` does the same for everything that the user can change about the
 look, and with `--graphics gpu` for the desktop as it looks with 3D acceleration.
@@ -401,7 +409,9 @@ and a start that fails restarts the computer.
 
 - It stops someone at the keyboard, not someone who starts another system from a USB stick or takes the disk out.
 - The way back in with `valcon.security=off` is typed in the start menu, so with the lock it needs the code too.
-- Going back to before the lock was turned on also turns it off.
+- Going back to before the lock was turned on keeps it: `valcon-undo` puts the lock of now into the menus of the
+  earlier systems. In a system from before Valcon could do that, the lock stays only until its start menu is made
+  again, for example by an update of Linux. Turn it off and on there.
 
 `settings/tests/test_start_lock.py` looks at the files, `tests/undo_test.py --locked` tries it in virtual machines.
 

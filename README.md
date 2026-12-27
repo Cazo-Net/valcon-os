@@ -51,7 +51,7 @@ host's bootloader or disks.
 | `cli/` | [The `valcon` command](cli/README.md), which controls the system from the terminal. Its `scan` asks a CAZO server to scan a domain |
 | `packaging/` | [Updates between images](packaging/README.md): builds the packages that bring them, and collects the image's source code |
 | `tests/` | `checks/run.py` runs the tests that need no virtual machine, and GitHub runs it for every pull request ([docs/testing.md](docs/testing.md)). `boot_test.py` is the boot test of the Buildroot system, with its last log and results in `tests/results/`. The desktop's tests are in `desktop/tests/` |
-| `docs/` | [The guide](docs/guide.md) for people who use Valcon, [decisions](docs/decisions.md) about Valcon, how the tests are run, and design notes of the Buildroot system |
+| `docs/` | [The guide](docs/guide.md) for people who use Valcon, [decisions](docs/decisions.md) about Valcon, [draft release notes](docs/releases/0.2.0.md), how the tests are run, and design notes of the Buildroot system |
 | `lab/` | [Valcon Lab](lab/README.md), an early test that is not part of Valcon |
 | `upstream.env` | The pinned Buildroot version and commit |
 | `external/` | Our Buildroot external tree: configuration, board files, packages |

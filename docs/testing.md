@@ -27,4 +27,5 @@ every pull request, for `main`, and once a week, because Debian's packages chang
 more than a container: the command names them at the end and says what they need.
 
 They don't replace the tests of the whole system. The image is still built by hand and started in QEMU
-with the tests in `desktop/tests/`, before each release.
+with the tests in `desktop/tests/`, before each release. `desktop/tests/image_test.py` runs the two
+most important ones and makes one report with screenshots (see [desktop/README.md](../desktop/README.md#test)).

@@ -21,10 +21,31 @@ root=$work/root
 size=64G
 machines=${MACHINES:-vmware virtualbox}
 
+# Bind each ZIP to its source image before touching the working disk.
+source_record() {
+	if [ -d "$iso" ]; then
+		echo "trial filesystem (no ISO checksum)"
+		return
+	fi
+	[ -f "$iso" ] || { echo "No ISO: $iso" >&2; return 1; }
+	name=$(basename "$iso")
+	sum=$(sha256sum < "$iso") || return 1
+	sum=${sum%% *}
+	if [ -f "$iso.sha256" ]; then
+		grep -qxF "$sum  $name" "$iso.sha256" ||
+			{ echo "The ISO does not match $iso.sha256" >&2; return 1; }
+	elif [ "$name" = "valcon-desktop-$version-amd64.iso" ]; then
+		echo "Missing $iso.sha256" >&2
+		return 1
+	fi
+	echo "iso $sum $name"
+}
+
 [ "$(id -u)" = 0 ] || { echo "build-vm.sh needs root, to mount the new disk" >&2; exit 1; }
 for t in xorriso unsquashfs sfdisk mkfs.ext4 mkfs.btrfs qemu-img zip; do
 	command -v $t >/dev/null || { echo "Install $t first" >&2; exit 1; }
 done
+source=$(source_record)
 
 disk='' part='' boot=''
 cleanup() {
@@ -148,26 +169,37 @@ pack_virtualbox() {
 
 pack() {
 	cd "$work/$1"
-	rm -f "$out/valcon-$version-$1.zip"
+	name=valcon-$version-$1.zip
 	chmod 644 Valcon/*  # Windows would keep them read-only
-	zip -qr "$out/valcon-$version-$1.zip" Valcon
-	finished "valcon-$version-$1.zip"
-}
-
-finished() {
-	cd "$out"
-	sha256sum "$1" > "$1.sha256"
-	ls -lh "$1"
+	zip -qr "$work/archives/$name" Valcon
+	cd "$work/archives"
+	sha256sum "$name" > "$name.sha256"
+	printf '%s\n' "$source" > "$name.from"
+	cat "$name.sha256" >> "$name.from"
 }
 
 # Do one step for all machines at the same time.
 each() {
 	pids=''
 	for m in $machines; do "$1_$m" & pids="$pids $!"; done
-	for p in $pids; do wait "$p"; done
+	failed=0
+	for p in $pids; do wait "$p" || failed=1; done
+	return "$failed"
 }
 
 each disk
+# If the source file was replaced while building, do not label the output with
+# the earlier checksum. The unpacked-filesystem trial has no such guarantee.
+[ "$(source_record)" = "$source" ] || { echo "The source image changed during the build" >&2; exit 1; }
 rm "$work/disk.raw"   # it takes as much space as the finished files together
+mkdir "$work/archives"
 each pack
+# A failed pack must leave both previous downloads and their records as they were.
+for m in $machines; do
+	name=valcon-$version-$m.zip
+	for suffix in '' .sha256 .from; do
+		mv "$work/archives/$name$suffix" "$out/$name$suffix"
+	done
+	ls -lh "$out/$name"
+done
 rm -rf "$work"

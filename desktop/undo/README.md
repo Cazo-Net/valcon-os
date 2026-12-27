@@ -24,7 +24,7 @@ If the computer goes off during an update, its next start goes back to before it
 | Programs from packages, and the kernel | Home folders, `/root`, `/srv` and logs |
 | The system's settings in `/etc` | Accounts, passwords and groups |
 | Everything not in the other column | Wi-Fi, VPN and Bluetooth connections, printers, `/etc/hosts`, the computer's name, crontabs, and whether updates install by themselves |
-| | What keeps others out: the settings of the firewall, SSH and Samba, the VPN block, the security mode, and the limits of the gaming account. A firewall that is on stays on. SSH, Samba and the search for printers stay off if they are off |
+| | What keeps others out: the settings of the firewall, SSH and Samba, the VPN block, the security mode, and the limits of the gaming account. A firewall that is on stays on, and so does the lock of the start menu. SSH, Samba and the search for printers stay off if they are off |
 | | Databases and other data of services, containers, virtual machines, and web pages in `/var/www` |
 | | Flatpak apps, and what you put in `/usr/local` yourself |
 | | Folders that you made yourself, such as `/data`, `/opt/tool` or `/usr/share/wordlists` |

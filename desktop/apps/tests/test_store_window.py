@@ -1017,11 +1017,13 @@ class TestWindow(unittest.TestCase):
             started.clear()
             self.pick(three)
             self.assertEqual((started[0][1][-3:], self.page.rows["windows", app.key].name), (["start", app.key, "0"], "Good <b>App</b>"))
-            # A newer installer of it updates it, and keeps its settings.
+            # A newer installer of it could be anything with that name, and would get all that the app keeps. So it is not started by itself.
             newer = self.program("Hub/Three/Third-Setup-2.0.exe")
             started.clear()
             self.pick(newer)
-            self.assertEqual(started[0][1][-6:], ["open", "--key", key(newer), "--update", app.key, newer])
+            self.assertEqual((started, self.page.installer, self.pills()[:2]), ([], newer, ["Update Good <b>App</b>", "Install it separately"]))
+            self.assertIn("only update with a file from its makers", self.page.words)
+            self.w.show_tab("Hub")
             # A program for Linux in one file runs apart from the user's files, until the user said otherwise.
             tool = self.program("Hub/Tool-x86_64.AppImage", APPIMAGE)
             mine = window.for_linux.key_of(tool)

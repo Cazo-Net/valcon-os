@@ -1,8 +1,10 @@
 # The newest Linux, the firmware of the devices and the drivers of the graphics cards come from Debian's backports.
 # thermald knows new processors only in its new versions, and ddcutil before 2.2.1 can crash the brightness control
 # when a docking station is unplugged.
+# ALSA's tables know the sound chips in new laptops, and the names that the newest Linux gives them, only in their new
+# version, which needs the libasound of the same age.
 # Everything else stays with Debian 13. What these need comes along by itself.
-Package: thermald ddcutil libddcutil5 linux-image-amd64 linux-headers-amd64 linux-base firmware-* libgl1-mesa-dri:any libglx-mesa0:any libegl-mesa0:any libgbm1:any mesa-libgallium:any mesa-va-drivers:any mesa-vulkan-drivers:any
+Package: thermald ddcutil libddcutil5 alsa-ucm-conf libasound2t64:any libasound2-data libatopology2t64:any linux-image-amd64 linux-headers-amd64 linux-base firmware-* libgl1-mesa-dri:any libglx-mesa0:any libegl-mesa0:any libgbm1:any mesa-libgallium:any mesa-va-drivers:any mesa-vulkan-drivers:any
 Pin: release n=trixie-backports
 Pin-Priority: 500
 
