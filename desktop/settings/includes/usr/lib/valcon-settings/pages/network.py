@@ -215,6 +215,8 @@ class Password(QDialog):
         self.network = QLineEdit(name)
         self.secret = QLineEdit()
         self.secret.setEchoMode(QLineEdit.EchoMode.Password)
+        self.network.setAccessibleName("Network name")
+        self.secret.setAccessibleName("Password")
         if ask_name:
             box.addWidget(text("Network name"))
             box.addWidget(self.network)

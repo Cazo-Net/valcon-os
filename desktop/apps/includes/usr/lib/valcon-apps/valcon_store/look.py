@@ -377,7 +377,7 @@ class Search(QLineEdit):
         hint = "Ctrl K"
         if not self.text() and self.width() > px(175):
             p.setFont(type_(12.5))
-            p.setPen(clear(QUIET, .85))
+            p.setPen(QUIET)
             p.drawText(self.rect().adjusted(0, 0, -px(12), 0), Flag.AlignRight | Flag.AlignVCenter, hint)
         p.end()
         super().paintEvent(event)

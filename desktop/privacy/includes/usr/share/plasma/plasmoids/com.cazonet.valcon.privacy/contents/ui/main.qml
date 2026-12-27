@@ -165,6 +165,7 @@ PlasmoidItem {
         Accessible.onPressAction: root.toggle()
         activeFocusOnTab: true
         Keys.onReturnPressed: root.toggle()
+        Keys.onEnterPressed: root.toggle()
         Keys.onSpacePressed: root.toggle()
         hoverEnabled: true
         Layout.minimumWidth: root.upright ? -1 : side + (wordy ? room.width + Kirigami.Units.smallSpacing * 2 : 0)
@@ -180,8 +181,8 @@ PlasmoidItem {
             width: button.wordy ? parent.width : Math.min(parent.width, parent.height, 34)
             height: Math.min(parent.height, 34)
             radius: 10
-            color: Kirigami.Theme.textColor
-            opacity: root.expanded ? 0.12 : button.containsMouse || button.activeFocus ? 0.08 : 0
+            color: Qt.alpha(Kirigami.Theme.textColor, root.expanded ? 0.12 : button.containsMouse || button.activeFocus ? 0.08 : 0)
+            border { width: button.activeFocus ? 2 : 0; color: Kirigami.Theme.highlightColor }
         }
         Kirigami.Icon {
             anchors.verticalCenter: parent.verticalCenter

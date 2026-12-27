@@ -95,6 +95,13 @@ in Settings installs it with the spelling, and after the setup a small message a
 For keyboards with another script, such as Arabic or Russian, the US layout comes first, because
 user names, passwords and commands need its letters. Alt+Shift changes between the two.
 
+Not translated yet, so they are in English in every language:
+
+- this setup, Settings and Valcon's own apps, which also stay left to right
+- Valcon's own words in the desktop: the Start menu, the bar, the controls and the names of its widgets
+- the notes before the installer, its pictures while it copies, and its texts for Valcon
+- in Malay, all of the installer: Calamares has no Malay. The installed system is in Malay all the same
+
 ## Test
 
     python3 tests/test_setup.py                                        # the rules

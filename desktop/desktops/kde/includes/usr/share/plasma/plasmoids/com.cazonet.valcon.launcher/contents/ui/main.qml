@@ -150,7 +150,10 @@ PlasmoidItem {
         activeFocusOnTab: true
         Accessible.name: Plasmoid.title
         Accessible.role: Accessible.Button
+        Accessible.onPressAction: launcher.open()
         Keys.onReturnPressed: launcher.open()
+        Keys.onEnterPressed: launcher.open()
+        Keys.onSpacePressed: launcher.open()
         // The press itself takes the focus from an open sheet and closes it.
         onPressed: wasOpen = window.visible || window.closedAt > Date.now() - 200
         onClicked: if (!wasOpen) launcher.open()
@@ -162,6 +165,7 @@ PlasmoidItem {
             anchors { fill: parent; margins: 5 }
             radius: 10
             color: Qt.alpha(Kirigami.Theme.textColor, window.visible ? 0.12 : compact.lit ? 0.07 : 0)
+            border { width: compact.activeFocus && !window.visible ? 2 : 0; color: Kirigami.Theme.highlightColor }
         }
         Valcon.LineIcon {
             anchors.centerIn: parent

@@ -76,6 +76,7 @@ PlasmaExtras.Representation {
         implicitHeight: 34
         hoverEnabled: true
         Accessible.role: Accessible.Button
+        Accessible.onPressAction: clicked(null)
         Rectangle {
             anchors.fill: parent
             radius: 10
@@ -133,6 +134,7 @@ PlasmaExtras.Representation {
                 hoverEnabled: true
                 Accessible.role: Accessible.Button
                 Accessible.name: word.text
+                Accessible.onPressAction: calendar.home()
                 onClicked: calendar.home()
                 Rectangle {
                     anchors.fill: parent
@@ -257,6 +259,7 @@ PlasmaExtras.Representation {
                         anchors.fill: parent
                         radius: 10
                         color: Qt.alpha(Kirigami.Theme.textColor, opener.containsMouse || opener.activeFocus ? 0.12 : 0.06)
+                        border { width: opener.activeFocus ? 2 : 0; color: Kirigami.Theme.highlightColor }
                     }
                     Words {
                         id: name

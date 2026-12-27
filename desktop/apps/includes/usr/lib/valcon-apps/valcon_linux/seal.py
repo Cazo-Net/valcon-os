@@ -19,13 +19,14 @@ INSIDE = f"{HERE}/inside.py"
 PYTHON = "/run/valcon/python"
 
 
-def command(app, argv, home=None, tmp=None, shared=None, door=None, python=None, writable=False, terminal=False):
+def command(app, argv, home=None, tmp=None, shared=None, door=None, python=None, writable=False, terminal=False, card=None):
     """The command that runs argv behind the seal.
 
     app is the folder with the unpacked program, which the program itself can't change. With a home it is shown on the screen, and
     without one it only gets a bare room to be unpacked in. What it writes to the door is a wish to open a web page.
     python is a folder for the compiled files of a program in Python. The run that finds it empty fills it, and all others can only read it.
     terminal: it stays in the session of the terminal, so that it learns its size and can use /dev/tty. The filters keep it from typing there.
+    card is what launch.faster_card() says, for a game.
     """
     bwrap = shutil.which("bwrap", path="/usr/bin:/bin")
     if not bwrap:
@@ -42,7 +43,7 @@ def command(app, argv, home=None, tmp=None, shared=None, door=None, python=None,
         args += ["--dir", HOME, "--dir", "/run/user"]
     else:
         # Browsers inside programs make a sandbox of their own, which can't be made in here. This seal takes its place.
-        environment |= {"APPDIR": f"{APP}/squashfs-root", "ELECTRON_DISABLE_SANDBOX": "1", "QTWEBENGINE_DISABLE_SANDBOX": "1", "XDG_SESSION_TYPE": "x11"}
+        environment |= {"APPDIR": f"{APP}/squashfs-root", "ELECTRON_DISABLE_SANDBOX": "1", "QTWEBENGINE_DISABLE_SANDBOX": "1", "XDG_SESSION_TYPE": "x11"} | (card or {})
         args += ["--bind", str(home), HOME, "--bind", str(shared), SHARED, "--perms", "0700", "--tmpfs", "/run/user", "--share-net"]
         if door:
             # A web page opens in the user's own browser, and not in a second one in here that knows no passwords.

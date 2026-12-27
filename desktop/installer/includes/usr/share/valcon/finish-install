@@ -6,9 +6,16 @@ firmware=$1 user=$2 disk=${3:-}
 export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 packages=/usr/share/valcon/grub-packages
 
-# The keyboard layout chosen in the installer. Plasma does not read Debian's file.
+# The keyboard layout chosen in the installer. Plasma does not read Debian's file, and it leaves the options
+# out, such as Alt+Shift between English and Arabic, unless ResetOldOptions is there.
 (
 	. /etc/default/keyboard
+	# These have no a to z either, but the installer does not know it. Its setxkbmap does the same meanwhile.
+	case ${XKBLAYOUT:-us} in iq | np | brai)
+		XKBLAYOUT=us,$XKBLAYOUT XKBVARIANT=,${XKBVARIANT:-} XKBOPTIONS=grp:alt_shift_toggle
+		sed -i '/^XKB\(LAYOUT\|VARIANT\|OPTIONS\)=/d' /etc/default/keyboard
+		printf 'XKBLAYOUT="%s"\nXKBVARIANT="%s"\nXKBOPTIONS="%s"\n' "$XKBLAYOUT" "$XKBVARIANT" "$XKBOPTIONS" >> /etc/default/keyboard
+	esac
 	cat > /etc/xdg/kxkbrc <<-EOF
 		[Layout]
 		Use=true
@@ -16,6 +23,7 @@ packages=/usr/share/valcon/grub-packages
 		LayoutList=${XKBLAYOUT:-us}
 		VariantList=${XKBVARIANT:-}
 		Options=${XKBOPTIONS:-}
+		ResetOldOptions=true
 	EOF
 )
 # The console keeps its own copy. Without this the first start makes it, and the login screen waits.

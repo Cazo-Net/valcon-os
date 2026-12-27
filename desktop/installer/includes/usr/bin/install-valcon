@@ -15,12 +15,17 @@ flock -n 9 || exit 0
 
 # Keep the screen on and the machine awake meanwhile.
 sudo install -d -m 700 /run/install-valcon
+# The installer runs as root, so it would not find the person's screen reader. With one in use, tell it where that listens.
+reader=
+if [ "$(gsettings get org.gnome.desktop.a11y.applications screen-reader-enabled 2>/dev/null)" = true ]; then
+	reader="$(gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method org.a11y.Bus.GetAddress 2>/dev/null | cut -d"'" -f2)"
+fi
 as_root() {
 	systemd-inhibit --what=idle:sleep:handle-lid-switch --who="Valcon installer" --why="Installing Valcon OS" \
 		sudo env PATH=/usr/share/valcon/installer-bin:/usr/sbin:/usr/bin:/sbin:/bin \
 		XDG_RUNTIME_DIR=/run/install-valcon WAYLAND_DISPLAY="$XDG_RUNTIME_DIR/${WAYLAND_DISPLAY:-wayland-0}" \
 		QT_QPA_PLATFORM=wayland QT_QPA_PLATFORMTHEME=kde XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 \
-		LANG="${LANG:-C.UTF-8}" "$@"
+		LANG="${LANG:-C.UTF-8}" ${reader:+"AT_SPI_BUS_ADDRESS=$reader"} "$@"
 }
 /usr/share/valcon/installer-bin/hardware-check || [ $? != 3 ] || exit 0
 as_root windows-note || [ $? != 3 ] || exit 0

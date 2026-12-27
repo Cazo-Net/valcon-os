@@ -121,9 +121,9 @@ def konsole(t, scheme):
     text = ""
     for name, c in colors.items():
         # The arrow of the prompt and the falcon are bright yellow, so that has the color of the theme's falcon.
-        bright = {"Background": c, "Color0": mix(c, u["muted"], .6), "Color3": falcon_color(t)}.get(name) or mix(c, toward, .3)
+        bright = {"Background": c, "Color0": mix(c, u["muted"], .8), "Color3": falcon_color(t)}.get(name) or mix(c, toward, .3)
         text += f"[{name}]\nColor={kde(c)}\n\n[{name}Intense]\nColor={kde(bright)}\n\n"
-        faint = u["muted"] if name == "Foreground" else c if name == "Background" else mix(c, u["view"], .35)
+        faint = u["muted"] if name == "Foreground" else c if name == "Background" else mix(c, u["view"], .25 if t["dark"] else .1)
         text += f"[{name}Faint]\nColor={kde(faint)}\n\n"
     write(f"konsole/{scheme}.colorscheme",
           text + f"[General]\nDescription=Valcon {t['name']}\nOpacity=1\nBlur=false\n")
@@ -161,7 +161,7 @@ def code(t):
         "Error": style(a["red"], underline=True)}
     colors = {
         "BackgroundColor": view, "TextSelection": on(u["accent"], .35), "CurrentLine": on(text, .05), "CurrentLineNumber": text,
-        "LineNumbers": mix(u["muted"], view, .3 if t["dark"] else .1), "IconBorder": view, "Separator": on(text, .1), "IndentationLine": on(text, .12),
+        "LineNumbers": mix(u["muted"], view, .2 if t["dark"] else .1), "IconBorder": view, "Separator": on(text, .1), "IndentationLine": on(text, .12),
         "WordWrapMarker": on(text, .1), "TabMarker": on(text, .22), "BracketMatching": on(u["accent"], .3), "CodeFolding": on(u["accent"], .14),
         "SearchHighlight": on(a["yellow"], .38), "ReplaceHighlight": on(a["green"], .38), "SpellChecking": a["red"],
         "ModifiedLines": a["yellow"], "SavedLines": a["green"], "MarkBookmark": on(a["blue"], .5), "MarkExecution": on(text, .3),

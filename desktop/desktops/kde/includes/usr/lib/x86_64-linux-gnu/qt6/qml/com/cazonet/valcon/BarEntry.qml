@@ -37,9 +37,12 @@ MouseArea {
     }
     Accessible.role: Accessible.Button
     Accessible.name: name
+    Accessible.onPressAction: chosen()
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
             entry.chosen();
+        } else if (event.key === Qt.Key_Menu) {
+            entry.menuAsked();
         }
     }
 
@@ -51,6 +54,7 @@ MouseArea {
         height: Math.min(parent.height - 2 * inset, parent.width - 2 * inset + 8)
         radius: 10
         color: Qt.alpha(Kirigami.Theme.textColor, entry.active ? 0.12 : entry.containsMouse || entry.activeFocus ? 0.07 : 0)
+        border { width: entry.activeFocus ? 2 : 0; color: Kirigami.Theme.highlightColor }     // only the keyboard gets here
     }
     Rectangle {
         visible: entry.open || entry.active

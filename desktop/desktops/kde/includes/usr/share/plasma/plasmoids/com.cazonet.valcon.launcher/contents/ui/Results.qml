@@ -136,6 +136,10 @@ ListView {
         }
         Accessible.role: Accessible.MenuItem
         Accessible.name: model.display ?? ""
+        Accessible.onPressAction: {
+            list.choose(index);
+            list.start();
+        }
 
         Loader {
             anchors { fill: parent; margins: 1 }

@@ -375,6 +375,8 @@ and Mono, 113 MB, from their makers, checked, and for you only. It is not in the
 - **You can choose.** Some programs open but don't work well, which Valcon can't notice. Right-click the program in the Start menu, or open it under
   My apps in the store: "Open with Proton from now on", "Open with Wine from now on", or let Valcon choose again. The program keeps
   its settings and files when it changes. The first start after a change takes some seconds longer.
+- On a laptop with two graphics cards, a game is started on the faster one, in Wine, in Proton and as an AppImage. Tried only with what
+  stands in for the cards, not on such a laptop.
 - The installer of a newer version offers to update the app that is here, which keeps its settings. That is always a question, also in the
   hub: a file can give itself any name, and as an update it sees all that the app keeps, such as a sign-in. A program that lies ready in a folder
   of its own stays an app of its own.

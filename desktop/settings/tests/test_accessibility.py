@@ -13,7 +13,8 @@ sys.path[:0] = ["/usr/lib/valcon-settings", "/usr/lib/valcon"]
 sys.dont_write_bytecode = True
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QAbstractButton, QApplication, QComboBox, QLabel, QSlider
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QAbstractButton, QApplication, QComboBox, QLabel, QSlider, QVBoxLayout, QWidget
 
 app = QApplication([])
 import surface
@@ -53,6 +54,34 @@ class Names(unittest.TestCase):
         self.assertEqual({part.focusPolicy() for part in row.control.parts}, {Qt.FocusPolicy.NoFocus})   # one stop for Tab, not two
         row.control.set_options((("up", "Up"),))
         self.assertEqual([part.accessibleName() for part in row.control.parts], ["Up"])
+
+
+class Seen(unittest.TestCase):
+    """What the keyboard reaches looks different, on the main button and a switch that is on too."""
+
+    def test_the_keyboard_shows_where_it_is(self):
+        switch = surface.Switch()
+        switch.setChecked(True)
+        for control in (surface.Button("Go"), surface.Button("Go", main=True), switch):
+            window = QWidget()
+            QVBoxLayout(window).addWidget(control)
+            window.show()
+            window.activateWindow()
+            QTest.qWait(300)    # a switch slides
+            control.clearFocus()
+            before = control.grab().toImage()
+            control.setFocus(Qt.FocusReason.TabFocusReason)
+            QTest.qWait(50)
+            self.assertNotEqual(before, control.grab().toImage(), control)
+
+    def test_a_large_card_grows_with_its_words(self):
+        card, words = surface.Hero("strike", 100), surface.words("Words that need many lines. " * 12)
+        words.setMaximumWidth(200)
+        QVBoxLayout(card).addWidget(words)
+        card.resize(800, 100)
+        card.show()
+        QTest.qWait(50)
+        self.assertGreaterEqual(words.height(), words.heightForWidth(200))
 
 
 class Switches(unittest.TestCase):

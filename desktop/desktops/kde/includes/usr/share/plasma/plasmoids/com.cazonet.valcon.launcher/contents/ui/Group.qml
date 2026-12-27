@@ -27,6 +27,7 @@ MouseArea {
     Accessible.role: Accessible.PageTab
     Accessible.name: text
     Accessible.selected: open
+    Accessible.onPressAction: start()
 
     Rectangle {
         anchors { fill: parent; topMargin: 1; bottomMargin: 1 }

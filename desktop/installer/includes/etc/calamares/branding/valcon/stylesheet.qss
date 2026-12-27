@@ -8,6 +8,8 @@ QPushButton:hover, QPushButton:focus { border-color: #E3D6C4; }
 QPushButton:disabled { color: #6F6961; background-color: #171614; border-color: #302E2B; }
 #view-button-next:enabled, QMessageBox QPushButton:default { background-color: #E3D6C4; border-color: #E3D6C4; color: #1B1815; font-weight: 600; }
 #view-button-next:hover:enabled, QMessageBox QPushButton:default:hover { background-color: #EFE6D9; }
+/* Where the keyboard is: a dark line inside the ivory button */
+#view-button-next:focus:enabled { border: 3px double #1B1815; padding: 6px 16px; }
 /* A dark arrow on the ivory button */
 #view-button-next:enabled { icon: url(/usr/share/icons/breeze/actions/22/go-next.svg); }
 /* The installer's own icons are drawn for light windows. */

@@ -55,6 +55,18 @@ class Themes(unittest.TestCase):
                 with self.subTest(theme=name, text=text, ground=ground):
                     self.assertGreaterEqual(round(contrast(ui[text], ui[ground]), 2), least)
 
+    def test_quiet_text_can_be_read(self):
+        """The small words of Valcon's apps. The apps mix their color themselves, so the shares come from there."""
+        source = (KDE / "includes/usr/lib/valcon/surface.py").read_text()
+        dark, light = map(float, re.search(r"self\.quiet = mix\(self\.window, self\.text, ([\d.]+) if self\.dark else ([\d.]+)\)", source).groups())
+        for name, theme in THEMES.items():
+            ui, share = theme["ui"], dark if theme["dark"] else light
+            pairs = [[int(ui[k][i:i + 2], 16) for i in (1, 3, 5)] for k in ("window", "text")]
+            quiet = "#" + "".join(f"{round(a + (b - a) * share):02X}" for a, b in zip(*pairs))
+            for ground in ("window", "view"):
+                with self.subTest(theme=name, ground=ground):
+                    self.assertGreaterEqual(round(contrast(quiet, ui[ground]), 2), 4.5)
+
     def test_new_users_and_the_login_start_with_the_default_theme(self):
         self.assertIn(DEFAULT, THEMES)
         scheme = "Valcon" + THEMES[DEFAULT]["name"]

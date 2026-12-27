@@ -81,7 +81,7 @@ class Window(ui.ThemeWatch, QMainWindow):
     # Choosing a client
 
     def make_list(self):
-        self.clients = ui.rows(large=True)
+        self.clients = ui.rows("Clients", large=True)
         self.clients.itemActivated.connect(lambda item: self.open(item.data(Qt.ItemDataRole.UserRole)))
         self.clients.itemClicked.connect(lambda item: self.open(item.data(Qt.ItemDataRole.UserRole)))
         return ui.Opening("cube", "A sealed room per client",
@@ -95,6 +95,7 @@ class Window(ui.ThemeWatch, QMainWindow):
         for field, (name, hint) in zip(self.fields, FIELDS):
             field.setPlaceholderText(hint)
             form.addRow(ui.label(name), field)
+            field.setAccessibleName(name)
         self.wrong = ui.label("", "strong")
         self.wrong.hide()
         self.back = ui.button("Cancel", self.fill)

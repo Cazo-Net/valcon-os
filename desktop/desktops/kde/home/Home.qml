@@ -194,6 +194,9 @@ Item {
                     height: words.height
                     enabled: task || file.length > 0
                     cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    Accessible.role: Accessible.Button
+                    Accessible.name: task ? work.title : file || i18n("Nothing open yet")
+                    Accessible.onPressAction: if (enabled) clicked(null)
                     onClicked: {
                         if (!task) {
                             files.trigger(0, "", null);
@@ -238,6 +241,9 @@ Item {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: files.trigger(index, "", null)
+                        Accessible.role: Accessible.Button
+                        Accessible.name: model.display ?? ""
+                        Accessible.onPressAction: clicked(null)
                         Valcon.LineIcon {
                             id: icon
                             anchors.verticalCenter: parent.verticalCenter
@@ -295,6 +301,7 @@ Item {
         onClicked: System.Shell.openLauncher()
         Accessible.role: Accessible.Button
         Accessible.name: hint.text
+        Accessible.onPressAction: clicked(null)
 
         Rectangle {
             anchors.fill: parent
@@ -391,6 +398,7 @@ Item {
                 hoverEnabled: true
                 Accessible.role: Accessible.CheckBox
                 Accessible.name: modelData
+                Accessible.onPressAction: clicked(null)
                 onClicked: Plasmoid.configuration.homeList = today.lines.filter((_, i) => i !== index)
                 Words { id: when; anchors.verticalCenter: parent.verticalCenter; width: text.length ? 62 : 0; text: parent.parts[1]; color: Kirigami.Theme.highlightColor }
                 Words {
@@ -409,6 +417,8 @@ Item {
             color: home.ink
             selectionColor: Kirigami.Theme.highlightColor
             maximumLength: 80
+            Accessible.role: Accessible.EditableText
+            Accessible.name: i18n("Add a line")
             clip: true
             renderType: Text.NativeRendering
             font { family: Kirigami.Theme.defaultFont.family; pointSize: home.size * 1.23 }

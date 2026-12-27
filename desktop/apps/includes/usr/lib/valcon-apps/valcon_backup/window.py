@@ -11,7 +11,7 @@ from pathlib import Path
 from PySide6.QtCore import QFileSystemWatcher, QLocale, QPoint, Qt, QThread, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QFileDialog, QFormLayout, QHeaderView, QLineEdit,
-                               QListWidgetItem, QMainWindow, QMenu, QProgressBar, QScrollArea, QSpinBox, QSplitter, QStackedWidget,
+                               QListWidgetItem, QMainWindow, QMenu, QProgressBar, QSpinBox, QSplitter, QStackedWidget,
                                QTreeWidget, QTreeWidgetItem)
 
 from valcon_apps import ui
@@ -86,13 +86,7 @@ def secret_field():
 def in_middle(*parts, width=600):
     inside = ui.page(*parts, gap=12)
     inside.setFixedWidth(width)
-    area = QScrollArea()
-    area.setWidgetResizable(True)
-    area.setFrameShape(QScrollArea.Shape.NoFrame)
-    area.viewport().setAutoFillBackground(False)
-    area.setWidget(ui.page(1, box(1, inside, 1, across=True), 2, margins=24))
-    area.widget().setAutoFillBackground(False)
-    return area
+    return ui.Scroll(ui.page(1, box(1, inside, 1, across=True), 2, margins=24))
 
 
 class Window(ui.ThemeWatch, QMainWindow):
@@ -167,7 +161,7 @@ class Window(ui.ThemeWatch, QMainWindow):
     # Step 1: where
 
     def make_place(self):
-        self.places = ui.rows(large=True)
+        self.places = ui.rows("Places for the backups", large=True)
         self.places.itemSelectionChanged.connect(self.choose_place)
         self.places.itemActivated.connect(lambda _item: self.check_place())
         self.server, self.folder, self.port = QLineEdit(), QLineEdit("valcon-backup"), QSpinBox()
@@ -288,7 +282,7 @@ class Window(ui.ThemeWatch, QMainWindow):
         self.warning = ui.Card(label("Nobody can recover a lost passphrase", "heading"),
                                label("Without it, every backup is lost. Neither Valcon nor CAZO can open it. If this computer breaks, you need the "
                                      "passphrase to get your files back, so write it down or keep it in a password manager on another device."))
-        self.kept = QCheckBox("I keep the passphrase somewhere other than on this computer")
+        self.kept = QCheckBox("I also keep it outside this computer")
         self.warning.layout().addWidget(self.kept)
         self.automatic = QCheckBox("Back up by itself every day")
         self.automatic.setChecked(True)
@@ -493,11 +487,11 @@ class Window(ui.ThemeWatch, QMainWindow):
         d = QDialog(self)
         d.setWindowTitle("Not copied by the last backup")
         d.resize(720, 420)
-        found = ui.rows()
+        found = ui.rows("Files that were not copied")
         for text in s.get("warnings", []):
             path, _, why = text.partition(": ")
             item = QListWidgetItem(QIcon.fromTheme("text-x-generic"), ui.plain(path))
-            item.setData(ui.Rows.NOTE, ui.plain(why))
+            ui.describe(item, ui.plain(why))
             item.setToolTip("")
             found.addItem(item)
         d.setLayout(box(label("Everything else was copied. Files that need administrator rights cannot be read by this backup.", muted=True), found,
@@ -654,18 +648,20 @@ class Window(ui.ThemeWatch, QMainWindow):
     # Bringing files back
 
     def make_restore(self):
-        self.archives = ui.rows(large=True)
+        self.archives = ui.rows("Backups", large=True)
         self.archives.currentItemChanged.connect(lambda item, _old: item and self.open_archive(item.data(DATA)))
         self.archives.setMinimumWidth(290)
         self.which = surface.words("", 1.45, 600, "loud")
         self.search = QLineEdit()
         self.search.setPlaceholderText("Search file names")
+        self.search.setAccessibleName("Search file names")
         self.search.setClearButtonEnabled(True)
         self.search.addAction(QIcon.fromTheme("edit-find"), QLineEdit.ActionPosition.LeadingPosition)
         self.search_timer = QTimer(self, singleShot=True, interval=250)
         self.search_timer.timeout.connect(self.fill)
         self.search.textChanged.connect(lambda: self.search_timer.start())
         self.tree = QTreeWidget()
+        self.tree.setAccessibleName("Files in this backup")
         self.tree.setHeaderLabels(["Name", "Size", "Changed", "Folder"])
         self.tree.setSelectionMode(QTreeWidget.SelectionMode.ExtendedSelection)
         self.tree.setUniformRowHeights(True)

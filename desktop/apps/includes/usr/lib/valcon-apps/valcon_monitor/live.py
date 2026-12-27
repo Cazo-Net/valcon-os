@@ -100,7 +100,7 @@ class Page(QWidget):
 
         self.stream = Stream()
         self.stream.chosen.connect(lambda app, name: self.choose(app, name, None))
-        self.table = table(("Program", "Talks to", "Network", "Service", "Encryption", "Received", "Sent", "Total"), wide=1)
+        self.table = table("Connections", ("Program", "Talks to", "Network", "Service", "Encryption", "Received", "Sent", "Total"), wide=1)
         for i, w in ((0, 160), (2, 190), (3, 110), (4, 90), (5, 84), (6, 84), (7, 84)):
             self.table.setColumnWidth(i, w)
         self.table.installEventFilter(self)

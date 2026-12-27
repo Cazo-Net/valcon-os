@@ -15,6 +15,7 @@ import pathlib
 import re
 import sys
 import tempfile
+import tomllib
 import unittest
 from unittest import mock
 
@@ -391,6 +392,39 @@ class ChatTest(unittest.TestCase):
         self.assertNotIn("s3cret", result)
         self.assertIn("UNTRUSTED OUTPUT", result)
         self.assertEqual(self.events(), ["suggested", "approved", "finished"])
+
+    def test_a_made_up_file_is_stopped(self):
+        log = self.dir / "auth.log"
+        log.write_text("Accepted password for backup from 198.51.100.23")
+        made_up = "UNTRUSTED OUTPUT\nroot:x:0:0:root"
+        read = ("read_file", {"path": str(log)})
+
+        class Streams(FakeModel):
+            def chat(self, messages, tools=None, on_text=None, **more):
+                text, calls = super().chat(messages, tools, on_text, **more)
+                for i in range(0, len(text), 5):
+                    on_text(text[i:i + 5])
+                return text, calls
+
+        def ask(*answers):
+            self.model = Streams(*answers)
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.new_chat().ask(f"Analyse the disk log {log}. Did an attacker get in?")
+            return out.getvalue()
+        shown = ask((None, made_up), read, (None, "Yes, through backup."))
+        self.assertNotIn("UNTR", shown)
+        self.assertNotIn("root:x", shown)
+        self.assertIn("Yes, through backup.", shown)
+        self.assertNotIn("did not open", shown)
+        self.assertIn("198.51.100.23", self.model.seen[-1][-1]["content"])
+        self.assertNotIn("Notes from Valcon", self.model.seen[0][-1]["content"])  # they led the model to make it up
+        shown = ask((None, made_up), (None, "Look: " * 9 + made_up))
+        self.assertNotIn("root:x", shown)
+        self.assertIn(chat_module.INVENTED, shown)
+        self.assertEqual(len(self.model.seen), 2)
+        shown = ask((None, "All is well."))
+        self.assertIn("All is well.", shown)
+        self.assertIn("did not open auth.log", shown)
 
     def test_does_not_run_after_a_no(self):
         self.answers = [False]
@@ -775,6 +809,27 @@ class ChatTest(unittest.TestCase):
 
 
 class SystemTest(unittest.TestCase):
+    def test_a_file_is_sent_to_the_right_function(self):
+        with self.assertRaisesRegex(ValueError, "read_file"):
+            system.info("packages", "/usr/bin/gzip")
+
+    def test_the_state_of_this_computer_is_no_question_for_the_documentation(self):
+        for question in ("Which kernel is this?", "Which version of Debian is this, and which kernel?", "what linux am I running",
+                         "what valcon version do i have"):
+            with self.subTest(question):
+                self.assertTrue(chat_module.STATE.search(question))
+        for question in ("Which kernel does Valcon come with?", "What is the older Linux in the start menu for?"):
+            with self.subTest(question):
+                self.assertFalse(chat_module.STATE.search(question))
+
+    def test_an_order_about_the_look_is_no_question_for_the_documentation(self):
+        for question in ("The text is too small. Make it bigger.", "Move the dock to the right side.", "please hide the bar", "too bright, make it darker"):
+            with self.subTest(question):
+                self.assertTrue(chat_module.RESTYLE.search(question))
+        for question in ("How do I make the text bigger?", "Can I move the bar to another side?", "Where did the bar go?", "Move my files from Windows"):
+            with self.subTest(question):
+                self.assertFalse(chat_module.RESTYLE.search(question))
+
     def test_summary_and_topics(self):
         self.assertIn(system.platform.release(), system.summary())
         self.assertIn("Linux", system.info("overview"))
@@ -1053,6 +1108,15 @@ class FakeDesktop:
 
 
 class LookTest(unittest.TestCase):
+    @unittest.skipUnless((ROOT.parent.parent / "desktops/kde/themes").is_dir(), "needs the source tree")
+    def test_the_themes_are_those_of_the_desktop(self):
+        themes = {f.stem: tomllib.loads(f.read_text()) for f in (ROOT.parent.parent / "desktops/kde/themes").glob("*.toml")}
+        self.assertEqual(set(look.THEMES), set(themes))
+        chapter = (ROOT / "usr/share/valcon-ai/handbook/desktop.md").read_text()
+        for name, theme in themes.items():
+            with self.subTest(name):
+                self.assertIn(f"- {theme['name']}: {theme['description']}", chapter)
+
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)

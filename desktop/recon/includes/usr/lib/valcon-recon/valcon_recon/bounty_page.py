@@ -103,6 +103,7 @@ class Start(QWidget):
         self.tabs.chosen.connect(self.show_tab)
         self.search = QLineEdit()
         self.search.setPlaceholderText("Search programs")
+        self.search.setAccessibleName("Search programs")
         self.search.setClearButtonEnabled(True)
         self.search.setMaximumWidth(250)
         rule = self.search.sizePolicy()

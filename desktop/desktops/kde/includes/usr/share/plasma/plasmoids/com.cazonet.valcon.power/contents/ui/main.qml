@@ -28,7 +28,10 @@ PlasmoidItem {
         activeFocusOnTab: true
         Accessible.name: tip.mainText
         Accessible.role: Accessible.Button
+        Accessible.onPressAction: clicked(null)
         Keys.onReturnPressed: clicked(null)
+        Keys.onEnterPressed: clicked(null)
+        Keys.onSpacePressed: clicked(null)
         onClicked: session.requestLogoutPrompt()
 
         System.Room { id: piece }
@@ -43,6 +46,7 @@ PlasmoidItem {
             height: width
             radius: 9
             color: Qt.alpha(Kirigami.Theme.textColor, button.containsMouse || button.activeFocus ? 0.08 : 0)
+            border { width: button.activeFocus ? 2 : 0; color: Kirigami.Theme.highlightColor }
         }
         Valcon.LineIcon {
             anchors.centerIn: parent

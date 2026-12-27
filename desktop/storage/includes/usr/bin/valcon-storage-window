@@ -97,6 +97,7 @@ class Window(QDialog):  # a dialog, so that Enter presses the default button
         field = QLineEdit()
         field.setEchoMode(QLineEdit.EchoMode.Password)
         form.addRow(ui.label(label), field)
+        field.setAccessibleName(label)
         return field
 
     def show_create(self, now, stick):

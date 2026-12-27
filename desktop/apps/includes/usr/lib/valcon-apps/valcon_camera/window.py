@@ -133,10 +133,14 @@ class Shutter(surface.Reached, QAbstractButton):
         if not self.isEnabled():
             p.setOpacity(.35)
         ring = p.pen()
-        ring.setColor(tones.accent if self.reached() else tones.loud)
+        ring.setColor(tones.loud)
         ring.setWidthF(3)
         p.setPen(ring)
         p.drawEllipse(QRectF(3, 3, 58, 58))
+        if self.reached():      # a second ring
+            ring.setWidthF(1.5)
+            p.setPen(ring)
+            p.drawEllipse(QRectF(7, 7, 50, 50))
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(tones.accent)
         inner = 17 if self.isDown() else 14 if not self.running else 21
