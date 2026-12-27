@@ -61,6 +61,16 @@ class Block(unittest.TestCase):
             self.loaded = loading
         return said(0)
 
+    def test_an_address_can_bring_no_rules_of_its_own(self):
+        """A program of the user can add a VPN, and the switch needs no password. So a server's address must stay an address."""
+        host, port, protocol = vpn.split('[fe80::1%x accept\n include "shadow"\n #]:51820')
+        for bad in (host, "fe80::1%eth0", "vpn.example.com"):
+            with self.assertRaises(ValueError):
+                self.block.rules([[bad, port, protocol]], ["eth0"])
+        text = self.block.rules([["2001:db8::1", 51820, "udp"], ["192.0.2.1", 443, "tcp"]], ["eth0"])
+        self.assertEqual(text.count("\t\tip6 daddr 2001:db8::1 udp dport 51820 accept\n"), 2)
+        self.assertEqual(text.count("\t\tip daddr 192.0.2.1 tcp dport 443 accept\n"), 2)
+
     def test_a_block_that_is_removed_while_it_is_loaded_is_gone(self):
         self.block.run = self.run_nft
         self.meanwhile = self.block.turn_off

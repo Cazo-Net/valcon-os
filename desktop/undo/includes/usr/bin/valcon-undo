@@ -21,6 +21,7 @@ GRUBENV = "/boot/grub/grubenv"
 PINS = "etc/apt/preferences.d/00-valcon-undo"
 OLD_PINS = "etc/apt/preferences.d/valcon-undo"    # until 25 December 2026
 STATE = pathlib.Path("/var/lib/valcon-undo")
+LOCKER = pathlib.Path("/etc/grub.d/46_valcon-lock")  # locks a start menu, if the owner turned that on
 RUN = pathlib.Path("/run/valcon-undo")
 UPDATING = RUN / "updating"  # there while apt changes a system that was kept before
 STARTED_BY = RUN / "started-by"  # see started_by()
@@ -38,7 +39,7 @@ OWNERS_DATA = ("etc/NetworkManager/system-connections", "etc/cups/ppd", "etc/cup
                "etc/apt/apt.conf.d/98valcon-proxy",     # the rest of this setting is in the home folder
                # What was closed since then must not open again.
                "etc/firewalld", "etc/iptables", "etc/nftables.conf", "etc/samba", "etc/sddm.conf.d/kde_settings.conf",
-               "etc/ssh", "etc/ufw", "etc/valcon-privacy", "var/lib/samba", "var/lib/valcon-security",
+               "etc/ssh", "etc/ufw", "etc/valcon-privacy", "etc/valcon-start", "var/lib/samba", "var/lib/valcon-security",
                # Accounts stay, so what limits the gaming account must stay with it.
                "etc/polkit-1/rules.d/40-valcon-gaming.rules", "etc/systemd/logind.conf.d/valcon-gaming.conf",
                "etc/cron.deny", "var/lib/valcon-gaming/account-made",
@@ -197,12 +198,32 @@ def blocked(root=pathlib.Path("/")):
     return found
 
 
+def lock_menu(path):
+    """Give a start menu the lock that the owner has now, or none, whatever it had when it was made.
+
+    Going back puts the menu of then in place before the system starts. An open one would let anyone
+    at the keyboard change how Valcon starts, only because it is older than the lock.
+    """
+    before = path.read_text(errors="surrogateescape")
+    text = re.sub(r'^set superusers="1"\nexport superusers\npassword_pbkdf2 1 .*\nset valcon_lock=.*\nexport valcon_lock\n', "", before, flags=re.M)
+    if LOCKER.exists():
+        with open(os.memfd_create("menu"), "w+", errors="surrogateescape") as file:  # it wants a file, and /tmp may not be there yet
+            file.write(text)
+            file.flush()
+            subprocess.run([LOCKER], stdout=file, check=True)
+            file.seek(0)
+            text = file.read()
+    if text != before:
+        write(path, text, 0o600)
+
+
 def write_menu(found):
     """The points in the boot menu. grub.cfg reads this file, so update-grub isn't needed."""
     uuid = run("findmnt", "-no", "UUID", "/boot").strip()
     entries, variables = [], set()
     for p in found:
         # Start it the way it started then: with the first entry of its own boot menu.
+        lock_menu(SAVED / str(p["id"]) / "grub.cfg")
         config = (SAVED / str(p["id"]) / "grub.cfg").read_text()
         kernel = re.search(r"^\s*linux\s+/(\S+)\s+(.*)$", config, re.M)
         initrd = re.search(r"^\s*initrd\s+(.+)$", config, re.M)
@@ -669,6 +690,10 @@ def after_undo():
                 except Exception as error:  # the other steps matter all the more then
                     print(f"{step.__name__}: {error}", file=sys.stderr)
                     report["problems"].append(step.__name__)
+            try:
+                lock_menu(BOOT / "grub/grub.cfg")  # the lock may have changed since then
+            except (OSError, subprocess.CalledProcessError) as error:
+                print(f"lock_menu: {error}", file=sys.stderr)
             renew_caches(new)
             # The initramfs may have read a clock that keeps local time.
             info = json.loads((old.parent / "info.json").read_text())
@@ -756,7 +781,7 @@ def main():
     c = sub.add_parser("delete", help="remove a saved point")
     c.add_argument("number", type=int)
     sub.add_parser("allow", help="let updates that were undone install again")
-    for name in ("before-apt", "after-apt", "after-undo", "started", "stopping", "tell"):  # for apt, systemd, the desktop
+    for name in ("before-apt", "after-apt", "after-undo", "started", "stopping", "tell", "lock-menus"):  # for apt, systemd, the desktop, start-lock
         sub.add_parser(name)
     a = p.parse_args()
 
@@ -797,6 +822,11 @@ def main():
         for file in (PINS, OLD_PINS):
             pathlib.Path("/", file).unlink(missing_ok=True)
         print("The updates that were undone can install again.")
+        return
+    if a.command == "lock-menus":
+        if not problem():
+            with disk() as top:
+                write_menu(points(top))
         return
     available()
     if a.command == "cancel":

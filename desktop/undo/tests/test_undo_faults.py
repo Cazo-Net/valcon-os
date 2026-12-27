@@ -18,6 +18,8 @@ from unittest import mock
 sys.dont_write_bytecode = True
 TOOL = pathlib.Path(__file__).resolve().parents[1] / "includes/usr/bin/valcon-undo"
 
+LOCKER = TOOL.parents[4] / "settings/includes/etc/grub.d/46_valcon-lock"
+
 
 def load(name="valcon_undo"):
     loader = importlib.machinery.SourceFileLoader(name, str(TOOL))
@@ -94,6 +96,30 @@ class Faults(unittest.TestCase):
             self.assertEqual(done, ["menu", f"grub-editenv {undo.GRUBENV} set valcon_updating=7", f"sync -f {undo.GRUBENV}"])
             undo.after_apt()
         self.assertEqual(done[-2:], [f"grub-editenv {undo.GRUBENV} unset valcon_updating", f"sync -f {undo.GRUBENV}"])
+
+    def test_the_lock_of_the_start_menu(self):
+        """An earlier start menu gets the lock of now: from before the lock, with an older code, and after it was turned off."""
+        undo, lock, menu = self.undo, self.folder / "lock", self.folder / "grub.cfg"
+        undo.LOCKER = self.folder / "46"
+        undo.LOCKER.write_text(LOCKER.read_text().replace('"/etc/valcon-start/lock"', repr(str(lock))))
+        undo.LOCKER.chmod(0o755)
+        menu.write_bytes(b"menuentry 'Caf\xe9' --class valcon {\n\tlinux\t/vmlinuz-6 root=x ro\n}\n### END\n")
+        undo.lock_menu(menu)
+        self.assertNotIn(b"password", menu.read_bytes())
+        for code in ("grub.pbkdf2.sha512.10000.AA.BB", "grub.pbkdf2.sha512.10000.CC.DD"):
+            lock.write_text(code + "\n")
+            undo.lock_menu(menu)
+            once = menu.read_bytes()
+            self.assertEqual(once.count(b"password_pbkdf2 1 "), 1)
+            self.assertIn(f"password_pbkdf2 1 {code}\n".encode(), once)
+            self.assertIn(b"menuentry 'Caf\xe9' --class valcon --unrestricted {\n\tlinux\t/vmlinuz-6 root=x ro panic=10\n", once)
+            undo.lock_menu(menu)
+            self.assertEqual(menu.read_bytes(), once)
+        self.assertEqual(menu.stat().st_mode & 0o777, 0o600)
+        lock.unlink()
+        undo.lock_menu(menu)
+        self.assertNotIn(b"superusers", menu.read_bytes())
+        self.assertIn("etc/valcon-start", undo.OWNERS_DATA)
 
     def test_a_damaged_list(self):
         (self.folder / "points.json").write_text("")

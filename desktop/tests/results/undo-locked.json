@@ -1,0 +1,219 @@
+{
+  "firmware": "bios",
+  "encrypted": false,
+  "accelerator": "tcg (no KVM)",
+  "locked": true,
+  "seconds": 1894,
+  "checks": [
+    {
+      "check": "The system starts, with the menu hidden",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "A good start is recorded",
+      "passed": true,
+      "detail": "Started valcon-undo-started.service - Tell the boot menu that Valcon started."
+    },
+    {
+      "check": "Undo is available, and installing the system saved nothing",
+      "passed": true,
+      "detail": "{'available': True, 'why': None, 'planned': None, 'blocked': [], 'points': []}"
+    },
+    {
+      "check": "The start menu locks, and gives a code of 12 digits",
+      "passed": true,
+      "detail": "164869898786"
+    },
+    {
+      "check": "Only an administrator can read the lock, and a new menu keeps it",
+      "passed": true,
+      "detail": "600\n600\n4"
+    },
+    {
+      "check": "A locked system starts without a code",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "Nobody can change an entry with a wrong code",
+      "passed": true,
+      "detail": "                                                                                                                                                                                \u001b[16;78H\u001b[16;80H \u001b[5;78H"
+    },
+    {
+      "check": "Nobody can open the command line with a wrong code",
+      "passed": true,
+      "detail": "3H                                                                            \u001b[m\u001b[15;78H\u001b[m\u001b[m\u001b[16;3H                                                                            \u001b[m\u001b[m\u001b[16;80H \u001b[5;78H"
+    },
+    {
+      "check": "Nor in the menu of earlier systems",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "With the code it opens",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "A start that fails restarts the computer and opens no console",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "Going back repairs it without the code, and the menu stays locked",
+      "passed": true,
+      "detail": "{\"ok\": true, \"error\": \"\", \"problems\": [], \"interrupted\": false, \"title\": \"works (26 December, 12:16)\"}/etc/valcon-start/lock\n1"
+    },
+    {
+      "check": "The menu of a system from before the lock got the lock too",
+      "passed": true,
+      "detail": "1\nAt the next restart Valcon goes back to: open (26 December, 12:16).\nYour own files stay. Changed your mind? Run \"valcon-undo cancel\" before restarting."
+    },
+    {
+      "check": "Going back to before the lock keeps it",
+      "passed": true,
+      "detail": "1\ngrub.pbkdf2.sha512.10000.D82A8EDFC7C5CD73932F63E93B495AE8B0CDD55FBF78F4BE6197B28F770473D46D3861B72EC81078FC1DCFD27857F48BAC45622816269EF2C5F2F7DA5214B912.0C13C2E0FD9A2DB2A768A6C0EDCD8CD5DAC2EF227DDB1A5430CA6E1766E523D8ABD6D5A32805BDD7AD4B4B6DCA611F73890331C5E49D8D22CC39ECACE635E6FC\ngrub.pbkdf2.sha512.10000.D82A8EDFC7C5CD73932F63E93B495AE8B0CDD55FBF78F4BE6197B28F770473D46D3861B72EC81078FC1DCFD27857F48BAC45622816269EF2C5F2F7DA5214B912.0C13C2E0FD9A2DB2A768A6C0EDCD8CD5DAC2EF227DDB1A5430CA6E1766E523D8ABD6D5A32805BDD7AD4B4B6DCA611F73890331C5E49D8D22CC39ECACE635E6FC"
+    },
+    {
+      "check": "And a new menu there has it as well",
+      "passed": true,
+      "detail": "grub.pbkdf2.sha512.10000.D82A8EDFC7C5CD73932F63E93B495AE8B0CDD55FBF78F4BE6197B28F770473D46D3861B72EC81078FC1DCFD27857F48BAC45622816269EF2C5F2F7DA5214B912.0C13C2E0FD9A2DB2A768A6C0EDCD8CD5DAC2EF227DDB1A5430CA6E1766E523D8ABD6D5A32805BDD7AD4B4B6DCA611F73890331C5E49D8D22CC39ECACE635E6FC\ngrub.pbkdf2.sha512.10000.D82A8EDFC7C5CD73932F63E93B495AE8B0CDD55FBF78F4BE6197B28F770473D46D3861B72EC81078FC1DCFD27857F48BAC45622816269EF2C5F2F7DA5214B912.0C13C2E0FD9A2DB2A768A6C0EDCD8CD5DAC2EF227DDB1A5430CA6E1766E523D8ABD6D5A32805BDD7AD4B4B6DCA611F73890331C5E49D8D22CC39ECACE635E6FC"
+    },
+    {
+      "check": "The update installs and can be undone",
+      "passed": true,
+      "detail": "   1  Before updating demo-app (26 December, 12:24)"
+    },
+    {
+      "check": "dpkg does not wait for the disk, and the update counts as finished",
+      "passed": true,
+      "detail": "dpkg waits: no, its scripts: yes\nboot\nlock\nresult\nstarted-by\ntop\nnext_entry="
+    },
+    {
+      "check": "'valcon-undo back' prepares it",
+      "passed": true,
+      "detail": "At the next restart Valcon goes back to: Before updating demo-app (26 December, 12:24).\nYour own files stay. Changed your mind? Run \"valcon-undo cancel\" before restarting.\nCreated symlink '/etc/systemd/system/multi-user.target.wants/firewalld.service' \u2192 '/usr/lib/systemd/system/firewalld.service'.\nCreated symlink '/etc/systemd/system/multi-user.target.wants/smbd.service' \u2192 '/usr/lib/systemd/system/smbd.service'.\nRemoved '/etc/systemd/system/multi-user.target.wants/ssh.service'."
+    },
+    {
+      "check": "The restart brings the earlier system back",
+      "passed": true,
+      "detail": "1\ndemo-app\t1.0\n{\"ok\": true, \"error\": \"\", \"problems\": [], \"interrupted\": false, \"title\": \"Before updating demo-app (26 December, 12:24)\"}ls: cannot access '/etc/later': No such file or directory"
+    },
+    {
+      "check": "Files, own tools, passwords, accounts and Wi-Fi stay as they are now",
+      "passed": true,
+      "detail": "mine\nstays\npsk\ntool\ntool\ntool\ntool\nrobin audio video\nuid=1001(newcomer) gid=1001(newcomer) groups=1001(newcomer)"
+    },
+    {
+      "check": "A container keeps its subvolume, and AppArmor compiles its rules again",
+      "passed": true,
+      "detail": "after\n256"
+    },
+    {
+      "check": "So do the data and the account of a service that was added later",
+      "passed": true,
+      "detail": "rows\ndatabase:database:700\ndatabase:database:644\n10.0.0.5 target"
+    },
+    {
+      "check": "The VPN block and the firewall work from that start on, and SSH stays off",
+      "passed": true,
+      "detail": "/run/blocked\n/run/started-firewalld"
+    },
+    {
+      "check": "The undone version does not come back by itself",
+      "passed": true,
+      "detail": "t demo-boot [1.0] (2.0 demo [all])\nInst demo-tool [1.0] (2.0 demo [all])\nFound initrd image: /boot/initrd.img-9.9.9-bad\r\nFound linux image: /boot/vmlinuz-6.12.117+deb13-amd64\r\nAdding boot menu entry for UEFI Firmware Settings ...\r\ndone\r\nAll upgrades installed\ndemo-app\t1.0\ndemo-boot\t2.0\ndemo-tool\t2.0"
+    },
+    {
+      "check": "The background updater still installs the others, in small steps that are undone together",
+      "passed": true,
+      "detail": "{'id': 3, 'time': 1798288009, 'kind': 'update', 'note': '', 'packages': [['demo-tool', '1.0', '2.0'], ['demo-boot', '1.0', '2.0']], 'process': ['unattended-upgr:611:7038'], 'title': 'Before updating demo-boot and 1 more (26 December, 12:26)'}"
+    },
+    {
+      "check": "A start is recorded after going back",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "After a start that failed, the menu shows itself and offers the way back",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "The menu entry repairs a system that no longer starts",
+      "passed": true,
+      "detail": "demo-app\t1.0\ndemo-boot\t1.0\n6.12.117+deb13-amd64\nSystem.map-6.12.117+deb13-amd64\nconfig-6.12.117+deb13-amd64\ngrub\ninitrd.img-6.12.117+deb13-amd64\nlost+found\nvalcon-undo\nvmlinuz-6.12.117+deb13-amd64\nmine"
+    },
+    {
+      "check": "The repaired start is recorded",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "All undone versions are blocked now",
+      "passed": true,
+      "detail": "['demo-app', 'demo-boot', 'demo-tool']"
+    },
+    {
+      "check": "The next start is normal, with the menu hidden",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "It stays repaired",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "An update that was cut off by a power cut is undone by itself, and may install again",
+      "passed": true,
+      "detail": "{\"ok\": true, \"error\": \"\", \"problems\": [], \"interrupted\": true, \"title\": \"Before updating demo-app (26 December, 12:31)\"}demo-app\t1.0\n{\"available\": true, \"why\": null, \"planned\": null, \"blocked\": [\"demo-app\", \"demo-boot\", \"demo-tool\"], \"points\": [{\"id\": 6, \"time\": 1798288369, \"kind\": \"undo\", \"note\": \"\", \"packages\": [], \"process\": [], \"title\": \"As it was before going back (26 December, 12:32)\"}, {\"id\": 5, \"time\": 1798288303, \"kind\": \"update\", \"note\": \"\", \"packages\": [[\"demo-app\", \"1.0\", \"3.0\"]], \"process\": [], \"title\": \"Before updating demo-app (26 December, 12:31)\"}, {\"id\": 4, \"time\": 1798288217, \"kind\": \"undo\", \"note\": \"\", \"packages\": [], \"process\": [], \"title\": \"As it was before going back (26 December, 12:30)\"}, {\"id\": 3, \"time\": 1798288009, \"kind\": \"update\", \"note\": \"\", \"packages\": [[\"demo-tool\", \"1.0\", \"2.0\"], [\"demo-boot\", \"1.0\", \"2.0\"]], \"process\": [\"unattended-upgr:611:7038\"], \"title\": \"Before updating demo-boot and 1 more (26 December, 12:26)\"}, {\"id\": 2, \"time\": 1798287983, \"kind\": \"undo\", \"note\": \"\", \"packages\": [], \"process\": [], \"title\": \"As it was before going back (26 December, 12:26)\"}, {\"id\": 1, \"time\": 1798287869, \"kind\": \"update\", \"note\": \"\", \"packages\": [[\"demo-app\", \"1.0\", \"2.0\"]], \"process\": [], \"title\": \"Before updating demo-app (26 December, 12:24)\"}]}\nnext_entry=\nvalcon_starting=1"
+    },
+    {
+      "check": "Newer versions install as usual, also with PackageKit",
+      "passed": true,
+      "detail": "Before updating demo-tool (26 December, 12:33)\nloaded   demo-tool-3.0.all (demo-demo-)\n             demo-tool-3.0.all (demo-demo-)\n             demo-tool-3.0.all (demo-demo-)\nInstalled    demo-tool-3.0.all (demo-demo-)\n             demo-tool-3.0.all (demo-demo-)\nInstalled    demo-tool-3.0.all (demo-demo-)\ndemo-app\t1.0\ndemo-boot\t1.0\ndemo-tool\t3.0"
+    },
+    {
+      "check": "Updates that install during a restart can be undone too",
+      "passed": true,
+      "detail": "Before updating demo-boot and 1 more (26 December, 12:35)\ndemo-app\t3.0\ndemo-boot\t3.0\ndemo-tool\t3.0"
+    },
+    {
+      "check": "Nothing is blocked once newer versions are in",
+      "passed": true,
+      "detail": "[]"
+    },
+    {
+      "check": "Going back can itself be undone",
+      "passed": true,
+      "detail": "demo-app\t2.0\n   8  As it was before going back (26 December, 12:37)\n   7  Before updating demo-boot and 1 more (26 December, 12:35)\n   6  Before updating demo-tool (26 December, 12:33)\n   5  Before updating demo-app (26 December, 12:31)\n   3  Before updating demo-boot and 1 more (26 December, 12:26)\n   2  As it was before going back (26 December, 12:26)\n   1  Before updating demo-app (26 December, 12:24)\n\nUndone updates that stay off until a newer version arrives: demo-app demo-boot demo-tool"
+    },
+    {
+      "check": "Going back survives a power cut in the middle",
+      "passed": true,
+      "detail": "demo-app\t1.0\n{\"ok\": true, \"error\": \"\", \"problems\": [], \"interrupted\": false, \"title\": \"Before updating demo-app (26 December, 12:24)\"}@\n@cache\n@flatpak\n@home\n@libvirt\n@log\n@root\n@srv\n@tmp\n@undo\nbefore-cut\nls: cannot access '/etc/cut': No such file or directory"
+    },
+    {
+      "check": "An incomplete point changes nothing",
+      "passed": true,
+      "detail": "{\"ok\": false, \"error\": \"this point is incomplete\", \"problems\": [], \"interrupted\": false}demo-app\t1.0"
+    },
+    {
+      "check": "A start whose login screen fails counts as failed until that is repaired",
+      "passed": true,
+      "detail": "5\nnext_entry=\nvalcon_starting=1"
+    },
+    {
+      "check": "The newest points and the first of the day stay, and nothing that an interrupted going back left behind",
+      "passed": true,
+      "detail": "['test9', 'test8', 'test7', 'test6', 'test5', 'test4', 'test3', 'Before']"
+    },
+    {
+      "check": "Points can be deleted, and make room when the disk is nearly full",
+      "passed": true,
+      "detail": "['full', 'test8']"
+    }
+  ]
+}
