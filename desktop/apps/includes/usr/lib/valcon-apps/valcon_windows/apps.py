@@ -617,8 +617,14 @@ def run(app, order, facts=None, file=None, folder=None):
             # Installed applications share a private prefix. Try an engine
             # change against a recovery copy, including a new version of the
             # same engine. Ordinary starts on the same build incur no copy.
-            if this.get("program") is not None and app.known.get("programs") and app.known.get("runtime_base") != base.name:
-                app.runtime_trial = RuntimeTrial(app, base)
+            if app.known.get("runtime_base") != base.name:
+                if this.get("program") is not None and app.known.get("programs"):
+                    app.runtime_trial = RuntimeTrial(app, base)
+                elif app.known.get("runtime_base"):
+                    # An installer or standalone file does not use this
+                    # installed-program transaction. Do not leave a trusted
+                    # engine record for a prefix it may now change.
+                    app.save(runtime_base="")
             trial, before = app.runtime_trial, app.known.get("failed")
             try:
                 order = look_after(app, this, base, file, folder)
