@@ -523,6 +523,11 @@ class Hub:
             return
         waits = side == "windows" and not support.ready()
         self.picked[side, key] = {"name": ui.plain(name, 60), "when": time.monotonic(), "wall": time.time(), "seen": False, "waits": list(words) if waits else None}
+        # Record the candidate separately from the narrow setup-retry command.
+        # Linux AppImages and Windows installers with folder options can also
+        # race an installation from the other ecosystem.
+        if words and words[0] == "open" and "--update" not in words:
+            self.picked[side, key]["candidate"] = words[-1]
         if side == "windows" and len(words) in (4, 5) and list(words[:3]) == ["open", "--key", key] and (len(words) == 4 or words[3] == "--quiet-msi"):
             self.picked[side, key]["setup"] = tuple(words)
         self.hub_front()
@@ -562,6 +567,12 @@ class Hub:
         for key, start in waited:
             words, start["waits"] = start["waits"], None
             if job.answer.get("done"):
+                # Runtime retrieval can take minutes. A matching native
+                # package may have been installed in the meantime, even outside
+                # Matjon. Recheck before running the queued installer.
+                if self.file_copy("windows", key, words):
+                    self.picked.pop(("windows", key), None)
+                    continue
                 start["when"], start["wall"] = time.monotonic(), time.time()
                 self.hub_launch("windows", key, words)
             else:
