@@ -6,6 +6,7 @@ tries and what is written down are real. What real programs do has to be tried i
 """
 import ctypes
 import errno
+import hashlib
 import io
 import json
 import os
@@ -78,6 +79,18 @@ if words[0] == "wineboot":
         (home / ".wine/broken").write_text("half updated")
         sys.exit(5)
     (home / ".wine/.update-timestamp").write_text("%d\n" % os.stat("/wine/share/wine/wine.inf").st_mtime); sys.exit()
+if pathlib.Path(words[0]).name in ("VC_redist.x86.exe", "VC_redist.x64.exe"):
+    assert words[1:] == ["/install", "/quiet", "/norestart"]
+    assert "DISPLAY" not in os.environ and not (home / "Files/private").exists()
+    is64 = "x64" in words[0]
+    folder = drive / "windows" / ("system32" if is64 else "syswow64")
+    folder.mkdir(parents=True, exist_ok=True)
+    dll = bytearray(512); dll[:2] = b"MZ"; struct.pack_into("<I", dll, 60, 128)
+    dll[128:132] = b"PE\0\0"; struct.pack_into("<H", dll, 132, 0x8664 if is64 else 0x14c)
+    struct.pack_into("<H", dll, 150, 0x2000)
+    for name in ("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"):
+        (folder / name).write_bytes(dll)
+    sys.exit()
 name = pathlib.Path(words[-1]).name
 if "only7" in name:
     sys.exit(0 if (home / "version").exists() and (home / "version").read_text() == "win7" else 1)
@@ -86,7 +99,7 @@ if "onlyproton" in name:
     (home / "Files/proton").write_text(" ".join(os.environ.get(n, "-") for n in ("WINEARCH", "WINEDLLPATH")) + " " + os.readlink(drive / "users/steamuser"))
 if "onlywine" in name and os.path.isdir("/wine/lib/wine/i386-unix"):
     (home / "Files/tries").open("a").write("x"); sys.exit(1)
-if "needsvc" in name and not os.path.isdir("/wine/lib/wine/i386-unix"):
+if "needsvc" in name and not os.path.isdir("/wine/lib/wine/i386-unix") and not (drive / "windows/system32/vcruntime140_1.dll").is_file():
     print("0024:err:module:import_dll Library VCRUNTIME140_1.dll (which is needed by L'x.exe') not found", file=sys.stderr); sys.exit(53)
 if "needsdx" in name and os.path.isdir("/wine/lib/wine/i386-unix"):
     print("0024:err:module:import_dll Library d3dcompiler_47.dll (which is needed by L'x.exe') not found", file=sys.stderr); sys.exit(53)
@@ -434,6 +447,51 @@ class TestApps(Base):
             apps.run(app, order)
         copy.assert_not_called()   # no large copy on ordinary starts
 
+    def test_native_prerequisite_does_not_download_on_declined_metered_network(self):
+        app = self.app(worked=False)
+        with mock.patch.object(support, "vc_ready", return_value=False), mock.patch.object(support, "metered", return_value=True), \
+                mock.patch.object(apps, "wanted", return_value=False) as ask, mock.patch.object(support, "add_vc") as get, \
+                mock.patch.object(support, "install_vc") as install:
+            self.assertFalse(apps.repair_vc(app, HOME, {}))
+        self.assertEqual(ask.call_args.args[2], "Get Visual C++")
+        get.assert_not_called()
+        install.assert_not_called()
+
+    def test_native_prerequisite_retry_accepts_or_restores_existing_prefix(self):
+        for success in (True, False):
+            with self.subTest(success=success):
+                app = self.app(key=("a" if success else "b") * 24, runtime_base="engine",
+                               programs=[{"name": "App", "path": "app.exe", "way": "Windows 10", "game": 0}])
+                app.home.mkdir()
+                registry = app.home / "registry"
+                registry.write_text("before")
+                base = HOME / "engine"
+                base.mkdir(exist_ok=True)
+                order = {"path": "app.exe", "program": 0, "way": None}
+                def launch(app, *args, prepared=False):
+                    app.orders, app.trouble, app.vc_needed = 1, None, ""
+                    if not prepared or not success:
+                        apps.heard(app, {"event": "failed", "program": 0, "missing": ["VCRUNTIME140_1.dll"]}, None, None)
+                    else:
+                        self.assertTrue((app.place / "runtime-recovery/home/registry").is_file())
+                        apps.heard(app, {"event": "worked", "program": 0, "way": "Windows 10"}, None, None)
+                def install(*args):
+                    self.assertTrue((app.place / "runtime-recovery/home/registry").is_file())
+                    registry.write_text("repaired")
+                    return True
+                with mock.patch.object(apps, "ask", return_value=None), mock.patch.object(apps, "layer", return_value=(base, order)), \
+                        mock.patch.object(apps, "look_after", side_effect=launch) as start, mock.patch.object(support, "vc_ready", return_value=True), \
+                        mock.patch.object(support, "add_vc") as get, mock.patch.object(support, "install_vc", side_effect=install) as repair, \
+                        mock.patch.object(apps, "with_proton", return_value=False):
+                    apps.run(app, order)
+                self.assertEqual(start.call_count, 2)
+                self.assertTrue(start.call_args.kwargs["prepared"])
+                get.assert_called_once()
+                repair.assert_called_once()
+                self.assertEqual(registry.read_text(), "repaired" if success else "before")
+                self.assertEqual(app.known.get("vc14"), [support.VC_VERSION, base.name] if success else None)
+                self.assertFalse((app.place / "runtime-recovery").exists())
+
     def test_file_run_with_a_different_engine_invalidates_the_prefix_record(self):
         app = self.app(runtime_base="old-wine", alone=True)
         app.home.mkdir()
@@ -733,6 +791,23 @@ class TestApps(Base):
 
 
 class TestInside(unittest.TestCase):
+    def test_native_vc_needs_a_real_dll_of_the_right_architecture(self):
+        with tempfile.TemporaryDirectory() as folder:
+            dll = pathlib.Path(folder) / "vcruntime140.dll"
+            dll.write_bytes(program(machine=0x8664, flags=0x2102))
+            self.assertTrue(inside.native_vc(dll, 0x8664))
+            self.assertFalse(inside.native_vc(dll, 0x14c))
+            dll.write_bytes(program(machine=0x8664, flags=0x102))
+            self.assertFalse(inside.native_vc(dll, 0x8664))
+            data = bytearray(program(machine=0x8664, flags=0x2102))
+            data[64:80] = b"Wine builtin DLL"
+            dll.write_bytes(data)
+            self.assertFalse(inside.native_vc(dll, 0x8664))
+            self.assertFalse(look.vc14_dependency("msvcr120.dll"))
+            self.assertFalse(look.vc14_dependency("ucrtbase.dll"))
+            self.assertFalse(look.vc14_dependency("../vcruntime140.dll"))
+            self.assertTrue(look.vc14_dependency("VCRUNTIME140_1.DLL"))
+
     def test_concurrent_launch_diagnostics_are_separate(self):
         from concurrent.futures import ThreadPoolExecutor
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(inside, "HOME", pathlib.Path(folder)), \
@@ -1548,6 +1623,59 @@ class TestProgress(Base):
 
 
 class TestDownloads(Base):
+    def test_vc_cache_rechecks_bytes_and_downloads_each_architecture_once(self):
+        from concurrent.futures import ThreadPoolExecutor
+        payloads = {name: name.encode() for name in support.VC_HASHES}
+        hashes = {name: hashlib.sha256(data).hexdigest() for name, data in payloads.items()}
+        def download(url, checksum, target):
+            self.assertEqual(checksum, hashes[target.name])
+            self.assertEqual(url, support.VC_RELEASE + checksum.upper() + "/" + target.name)
+            target.write_bytes(payloads[target.name])
+        with mock.patch.object(support, "VC_HASHES", hashes), mock.patch.object(support, "download", side_effect=download) as get:
+            with ThreadPoolExecutor(2) as pool:
+                one, two = pool.submit(support.add_vc), pool.submit(support.add_vc)
+                self.assertEqual(one.result(5), two.result(5))
+            self.assertEqual(get.call_count, 2)
+            self.assertTrue(support.vc_ready())
+            damaged = support.vc_place() / next(iter(hashes))
+            damaged.write_bytes(b"not verified")
+            self.assertFalse(support.vc_ready())
+            support.add_vc()
+            self.assertEqual(get.call_count, 3)
+            damaged.unlink()
+            damaged.symlink_to("/dev/null")
+            self.assertFalse(support.vc_ready())
+            support.add_vc()
+            self.assertTrue(support.vc_ready())
+            self.assertFalse(damaged.is_symlink())
+            self.assertEqual(get.call_count, 4)
+
+    def test_vc_execution_uses_only_verified_files_and_offline_seal(self):
+        payload = b"test"
+        hashes = {name: hashlib.sha256(payload).hexdigest() for name in support.VC_HASHES}
+        with mock.patch.object(support, "VC_HASHES", hashes):
+            for name in hashes:
+                (support.vc_place() / name).write_bytes(payload)
+            process = mock.MagicMock()
+            process.__enter__.return_value = process
+            process.wait.return_value = 0
+            with mock.patch.object(seal, "command", return_value=["sealed"]) as command, mock.patch.object(seal, "start", return_value=process):
+                self.assertTrue(support.install_vc(HOME / "engine", HOME / "prefix"))
+                self.assertEqual(command.call_args.args[2], [*seal.INSIDE, "vc14"])
+                self.assertEqual(set(command.call_args.kwargs), {"files"})
+                self.assertEqual({f.name for f in command.call_args.kwargs["files"]}, set(hashes))
+                process.wait.assert_called_once_with(300)
+                (support.vc_place() / next(iter(hashes))).write_bytes(b"corrupt")
+                with self.assertRaisesRegex(Problem, "verification"):
+                    support.install_vc(HOME / "engine", HOME / "prefix")
+                command.assert_called_once()
+
+    def test_vc_rejects_unverified_download(self):
+        with mock.patch.object(support, "download", side_effect=lambda url, checksum, path: path.write_bytes(b"wrong bytes")), self.assertRaisesRegex(Problem, "verification"):
+            support.add_vc()
+        self.assertFalse(support.vc_ready())
+        self.assertFalse(list(support.vc_place().glob("*.exe")))
+
     def generation(self, name, managed=False):
         base = support.PLACE / name
         (base / "home").mkdir(parents=True)
@@ -1756,11 +1884,32 @@ class TestSeal(Base):
                 app.place.mkdir(parents=True, exist_ok=True)
                 if initial:
                     app.save(way=initial)
-                apps.open_file(path)
+                with mock.patch.object(apps, "repair_vc", return_value=False):
+                    apps.open_file(path)
                 installed = apps.of_file(path)
                 self.assertEqual(installed.known.get("way"), expected)
                 self.assertEqual(installed.known.get("missing"), "")
                 self.assertIsNone(progress.failure(installed.known))
+
+    def test_pinned_vc_repairs_missing_dependency_in_same_seal(self):
+        path = self.file("needsvc.exe", subsystem=3, product="Needs VC")
+        payload = b"test-only installer, never Microsoft bytes"
+        hashes = {name: hashlib.sha256(payload).hexdigest() for name in support.VC_HASHES}
+        def download(url, checksum, target):
+            target.write_bytes(payload)
+        apps.FILES.mkdir()
+        (apps.FILES / "private").write_text("must not be visible to prerequisite setup")
+        with mock.patch.object(support, "VC_HASHES", hashes), mock.patch.object(support, "download", side_effect=download) as get, \
+                mock.patch.object(support, "metered", return_value=False), mock.patch.object(apps, "with_proton") as switch:
+            apps.open_file(path)
+            self.assertEqual(get.call_count, 2)
+            switch.assert_not_called()
+        app = apps.of_file(path)
+        self.assertEqual(app.known.get("way"), "Windows 10")
+        self.assertEqual(app.known.get("vc14"), [support.VC_VERSION, support.ready().name])
+        self.assertIsNone(progress.failure(app.known))
+        self.assertTrue((app.home / ".wine/drive_c/windows/system32/vcruntime140_1.dll").is_file())
+        self.assertFalse((app.place / "runtime-recovery").exists())
 
     def test_proton_when_wine_fails(self):
         path = self.file("onlyproton.exe", product="Good Tool 1.0", subsystem=3)
