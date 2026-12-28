@@ -67,6 +67,8 @@ class App:
         self.home, self.note = self.place / "home", self.place / "app.json"
         self.known = {}
         self.proton, self.orders, self.trouble = False, 0, None   # about this run: if Proton runs it, how much was started, and what to say if that failed
+        self.proton_unavailable = False   # a failed download is not repeated during the same launch
+        self.setup_way = None   # a setup window is not evidence that a program was installed
         self.both = False   # and if this is the second try of the run, after the one with the other of Wine and Proton
         self.others = set()   # the numbers of programs that run with the other one only because something of the app was open with that
         self.process = None   # and the process that ends with the last of its programs
@@ -409,7 +411,7 @@ def open_file(path, folder=None, into=None, key="", choice=None, quiet_msi=False
     if folder and not (path.is_relative_to(folder) and may_show(folder)):
         raise Problem("Programs for Windows can't see this folder, because other files lie there too. Move the program into a folder of its own.")
     files = [*(k for k in app.known.get("files", []) if k not in (key, look.old_key(path))), key][-20:]
-    alone = not look.installs(path)
+    alone = not (into or look.installs(path))
     if choice and CHOICES[choice] != app.known.get("choice", ""):
         if ask(app, "here"):
             raise Problem(f"{app.name} is open. Close it first.")
@@ -417,7 +419,7 @@ def open_file(path, folder=None, into=None, key="", choice=None, quiet_msi=False
     if not app.known.get("way"):   # an installer is a program like others, also that of a game
         app.known["game"] = look.game(path, [folder] if folder else ()) if alone else 0
     return run(app, {"path": f"{seal.FOLDER}/{path.relative_to(folder)}" if folder else f"{seal.FILE}/{path.name}", **app.order(product, app.known),
-                     "quiet_msi": quiet_msi, "installer": not alone, "console": facts.get("console"), "icon": alone and not app.icon(0).exists()},
+                     "quiet_msi": quiet_msi, "installer": not alone, "source": key, "console": facts.get("console"), "icon": alone and not app.icon(0).exists()},
                {"name": app.known.get("name") or name_for(app, path), "product": product, "files": files, "alone": alone, "choice": app.known.get("choice", "")},
                path, folder or None)
 
@@ -467,6 +469,7 @@ def layer(app, order, lock):
             if app.known.get("choice") or stopped(app):
                 raise
             tell("Proton could not be fetched", f"{plain(error)} {app.name} opens with Wine now.")
+            app.proton_unavailable = True
             order = order | {"way": None, "tries": None}
     return support.ready(proton=order["way"] == "Proton"), order
 
@@ -519,8 +522,19 @@ def run(app, order, facts=None, file=None, folder=None):
     with held(app, order) as lock, contextlib.ExitStack() as stack:
         if not lock:
             return 0
+        if order.get("installer"):
+            # The other caller may have finished between our first read and the
+            # acquisition of the lock. Even a failed setup must not be started
+            # again by a click that was made while it was already in progress.
+            current = App(app.key).known
+            if order.get("source") in current.get("files", []) and (
+                    current.get("setup_run") != app.known.get("setup_run") or
+                    current.get("programs") and not app.known.get("programs")):
+                return 0
+            facts = (facts or {}) | {"setup_run": time.time_ns()}
         if facts:
             app.save(**facts)
+        first_install = order.get("installer") and not app.known.get("programs")
         stack.enter_context(followed(app, file, folder))
         FILES.mkdir(exist_ok=True)
         while order:
@@ -533,19 +547,27 @@ def run(app, order, facts=None, file=None, folder=None):
                 if app.proton:
                     tell(f"Trying {app.name} with Wine", "It did not run with Proton.")
                     order, app.both = this | {"way": None, "tries": None}, True
+                elif app.proton_unavailable:
+                    gave_up(app, app.trouble[0], "Wine did not start it, and Proton could not be fetched. Try again when the download is available.")
+                    if file:
+                        app.save(proton=True)
                 elif with_proton(app, lock, *app.trouble):
                     order, app.both = this | {"way": "Proton"}, True
                 elif file:   # the store offers it when the file is opened again
                     app.save(proton=True)
                 if not app.known.get("worked"):   # what is left of an installer that failed
                     shutil.rmtree(app.home, ignore_errors=True)
+        # Only a completed discovery can teach the global engine preference
+        # for a new installer. Updating or cancelling a setup is not evidence.
+        if first_install and app.setup_way and app.known.get("programs") and not stopped(app) and not app.known.get("failed"):
+            learn(app.known.get("product"), app.setup_way)
         app.show()
         if not app.known.get("worked"):   # only what was learned about it stays
             shutil.rmtree(app.home, ignore_errors=True)
             app.save(choice="")
         elif file and not app.known.get("programs"):
-            if not app.known.get("alone") and not stopped(app):
-                tell(f"{app.name} has added no program", "Its installer ended before that. Open the file again to repeat it.")
+            if not app.known.get("alone") and not stopped(app) and not app.known.get("failed"):
+                gave_up(app, f"{app.name} has added no program", "Its installer ended before that. Open the file again to repeat it.")
         return 0
     return 0   # the user ended it, and followed() kept back what went wrong after that
 
@@ -590,6 +612,18 @@ def stop(key):
     return app.name
 
 
+def setup_request(active, incoming):
+    """Keep one installer in a prefix at a time. A repeated click is an
+    acknowledgement, never a second installation. Other starts must wait
+    until setup finishes, including an update to an already open program."""
+    if not (active.get("installer") or incoming.get("installer")):
+        return "pass"
+    if active.get("installer") and incoming.get("installer") and active.get("source") and all(
+            active.get(name) == incoming.get(name) for name in ("source", "path", "quiet_msi", "way")):
+        return "ok"
+    return "no"
+
+
 def look_after(app, order, base, file, folder, fixed=False):
     """Keep the seal open while the app runs, and write down what comes out of it. Returns an order that came when it was closing. fixed: see seal.command()."""
     waiting = []
@@ -612,6 +646,8 @@ def look_after(app, order, base, file, folder, fixed=False):
         links.close()
         raise Problem("This Linux can't keep programs for Windows apart from the rest. It takes version 6.12 or newer, with Landlock.") from None
     app.process = sealed.pid
+
+    active_order = order
 
     def trapped():
         sealed.kill()
@@ -646,6 +682,10 @@ def look_after(app, order, base, file, folder, fixed=False):
                             line.sendall(b"no")
                             continue
                         else:
+                            decision = setup_request(active_order, order)
+                            if decision != "pass":
+                                line.sendall(decision.encode())
+                                continue
                             pass_on(order)
                         line.sendall(b"ok")
                 except (ValueError, KeyError, TypeError):   # an order that makes no sense
@@ -732,7 +772,10 @@ def heard(app, word, file, folder):
                 learn(name, word["way"])
         else:
             if app.counts(app.known.get("product"), app.known):
-                learn(app.known.get("product"), word["way"])
+                if file is not None and app.known.get("alone") is False:
+                    app.setup_way = word["way"]
+                else:
+                    learn(app.known.get("product"), word["way"])
             keep(app, word, file, folder)
             import base64
             pixels = base64.b64decode(word.get("icon") or "")
@@ -743,6 +786,8 @@ def heard(app, word, file, folder):
             launch.game_mode(app.process, *app.as_game(number))
     elif word["event"] == "quiet" and word["way"] in WAYS:   # it ended at once, without an error or a window. Some installers do.
         if not mine and (programs or app.known.get("worked")):
+            if file is not None and app.known.get("alone") is False and app.counts(app.known.get("product"), app.known):
+                app.setup_way = word["way"]
             keep(app, word, file, folder)
         else:
             failed(app, f"{programs[number]['name'] if mine else app.name} closed again", "It showed no window and did not say why. Not every program for Windows runs here.")

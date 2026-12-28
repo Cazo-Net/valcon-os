@@ -363,6 +363,60 @@ class TestLook(Base):
 
 
 class TestApps(Base):
+    def test_one_setup_per_prefix(self):
+        first = {"installer": True, "source": "a" * 24, "path": "/open/setup.exe", "quiet_msi": False, "way": None}
+        self.assertEqual(apps.setup_request(first, dict(first)), "ok")
+        for different in ({"source": "b" * 24}, {"path": "/open/other.exe"}, {"quiet_msi": True}, {"way": "Proton"}, {"installer": False}):
+            self.assertEqual(apps.setup_request(first, first | different), "no")
+        self.assertEqual(apps.setup_request({"program": 0}, first), "no")
+        self.assertEqual(apps.setup_request({"program": 0}, {"program": 1}), "pass")
+
+    def test_setup_completed_before_the_second_click_got_the_lock(self):
+        path = self.file("setup.exe")
+        key = look.key(path)
+        stale = apps.App(key)
+        current = self.app(key, files=[key], programs=[{"name": "App", "path": "app.exe"}], setup_run=1)
+        with mock.patch.object(apps, "ask", return_value=None), mock.patch.object(apps, "layer") as layer:
+            self.assertEqual(apps.run(stale, {"installer": True, "source": key}), 0)
+            current.save(programs=[], setup_run=2, failed=progress.failed("Setup failed", "Try again.", path, None))
+            self.assertEqual(apps.run(stale, {"installer": True, "source": key}), 0)
+        layer.assert_not_called()
+
+    def test_setup_only_teaches_after_program_discovery(self):
+        for discovered in (False, True):
+            with self.subTest(discovered=discovered):
+                app = self.app(("a" if discovered else "b") * 24, worked=False, product="tool", alone=False)
+                file = self.file("Tool setup.exe")
+
+                def looked(app, *args):
+                    apps.heard(app, {"event": "worked", "way": "Windows 7"}, file, None)
+                    self.assertEqual(apps.learned(), {})
+                    if discovered:
+                        apps.heard(app, {"event": "programs", "programs": [{"name": "Tool", "path": "Tool.exe"}]}, file, None)
+
+                with mock.patch.object(apps, "ask", return_value=None), mock.patch.object(apps, "layer", return_value=(HOME, {})), \
+                        mock.patch.object(apps.App, "make"), mock.patch.object(apps, "look_after", side_effect=looked):
+                    apps.run(app, {"installer": True, "source": look.key(file)}, file=file)
+                if discovered:
+                    self.assertEqual(apps.learned(), {"tool": "Windows 7"})
+                    self.assertIsNone(progress.failure(app.known))
+                    apps.LEARNED.unlink()
+                else:
+                    self.assertEqual(apps.learned(), {})
+                    self.assertIn("has added no program", progress.failure(app.known)["title"])
+
+    def test_failed_proton_download_is_not_repeated_in_the_same_launch(self):
+        app = self.app(worked=False)
+        def fail_in_wine(app, *args):
+            app.trouble = ("App did not start", "It did not run in Wine.")
+        with mock.patch.object(apps, "ask", return_value=None), mock.patch.object(support, "ready", side_effect=lambda proton=False: None if proton else HOME), \
+                mock.patch.object(apps, "get_proton", side_effect=Problem("Download failed")) as get, \
+                mock.patch.object(apps, "with_proton") as again, mock.patch.object(apps.App, "make"), mock.patch.object(apps, "look_after", side_effect=fail_in_wine):
+            apps.run(app, {"way": "Proton"})
+        get.assert_called_once()
+        again.assert_not_called()
+        self.assertIn("Proton could not be fetched", progress.failure(app.known)["text"])
+
     def test_names_from_a_program_are_harmless(self):
         app = self.app()
         app.got_programs([{"name": "Evil\nExec=touch x\n[Desktop Action a]\x1b[31m\u202e" + "x" * 200, "path": "a.lnk", "icon": ""},
@@ -548,6 +602,40 @@ class TestApps(Base):
 
 
 class TestInside(unittest.TestCase):
+    def test_per_user_installation_without_shortcuts(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(inside, "DRIVE", pathlib.Path(folder)):
+            root = inside.DRIVE / "users/windows/AppData"
+
+            def make(name, data=None):
+                file = root / name
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(program() if data is None else data)
+                return file
+
+            first = make("Local/Good App/GoodApp.EXE")
+            second = make("Roaming/Vendor/Second/Second.exe")
+            make("Local/Temp/Trash/Trash.exe")
+            make("Local/SquirrelTemp/Installer/Installer.exe")
+            make("Local/Other/NoMatch.exe")
+            make("Roaming/Ambiguous/Ambiguous.exe")
+            make("Local/Ambiguous/Ambiguous.exe")
+            make("Local/Bad/Bad.exe", b"not PE")
+            make("Local/Driver/Driver.exe", program(subsystem=1))
+            (root / "Local/Linked").symlink_to(root / "Roaming/Vendor/Second")
+            (root / "Local/LinkApp").mkdir()
+            (root / "Local/LinkApp/LinkApp.exe").symlink_to(first)
+            self.assertEqual(inside.user_programs(), {"GoodApp": first, "Second": second})
+            self.assertEqual(inside.user_programs(limit=2), {})
+            # The final scan (not each polling tick) registers these apps.
+            starter = inside.Starter.__new__(inside.Starter)
+            starter.known, starter.say = [], mock.Mock()
+            with mock.patch.object(inside, "icon", return_value=""), mock.patch.object(inside, "game", return_value=0), \
+                    mock.patch.object(inside, "HOME", pathlib.Path(folder) / "home"):
+                starter.programs()
+                starter.say.assert_not_called()
+                starter.programs(thorough=True)
+            self.assertEqual({item["name"] for item in starter.say.call_args.kwargs["programs"]}, {"GoodApp", "Second"})
+
     def test_the_log(self):
         """Only its end counts, and a part of .NET that Valcon has not is called by its name."""
         ask = "https://aka.ms/dotnet-core-applaunch?framework=Microsoft.{}.App&framework_version=8.0.0&arch=x64&rid=win-x64 "
