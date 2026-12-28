@@ -415,7 +415,7 @@ def open_file(path, folder=None, into=None, key="", choice=None):
     if not app.known.get("way"):   # an installer is a program like others, also that of a game
         app.known["game"] = look.game(path, [folder] if folder else ()) if alone else 0
     return run(app, {"path": f"{seal.FOLDER}/{path.relative_to(folder)}" if folder else f"{seal.FILE}/{path.name}", **app.order(product, app.known),
-                     "console": facts.get("console"), "icon": alone and not app.icon(0).exists()},
+                     "installer": not alone, "console": facts.get("console"), "icon": alone and not app.icon(0).exists()},
                {"name": app.known.get("name") or name_for(app, path), "product": product, "files": files, "alone": alone, "choice": app.known.get("choice", "")},
                path, folder or None)
 

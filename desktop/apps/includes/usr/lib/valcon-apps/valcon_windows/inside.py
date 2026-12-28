@@ -384,7 +384,7 @@ class Starter:
             self.say(event="needs", kind=lacks[0], version=lacks[1], late=late)
             return self.answers.get()
 
-    def attempt(self, command, environment, folder, worked, console=False):
+    def attempt(self, command, environment, folder, worked, console=False, installer=False):
         """Start it. "worked" if it showed a window or ran for a while, "quiet" if it ended at once without an error, and else nothing.
         self.crashed says whether it crashed without ever showing a window. The screen also shows the windows of other apps, which say nothing about this one."""
         before, others, began, seen, asked = self.windows(), running(), time.monotonic(), False, False
@@ -420,6 +420,11 @@ class Starter:
         lasted = time.monotonic() - began
         if again and not seen:   # with a window open, a second start only tells the first one
             self.to_front()
+        # A bootstrapper can spend minutes downloading and then exit without
+        # showing anything. Check the final program scan before claiming success
+        # or trying Proton. Never rerun a slow installer just because it was quiet.
+        if installer and not console and not (seen or again) and lasted > EARLY:
+            return "quiet"
         if seen or again or lasted > LATE:
             return "worked"
         self.crashed = bool(CRASHED.search(log_end(since)))   # the window that Wine shows about a crash can stay longer than EARLY
@@ -466,7 +471,7 @@ class Starter:
                 if not noted:
                     noted.append(way)
                     self.say(event="worked", program=order.get("program"), way=way, icon=icon(pathlib.Path(path)) if order.get("icon") and kind == "exe" else "")
-            rest = os.path.dirname(path), worked, order.get("console")
+            rest = os.path.dirname(path), worked, order.get("console"), order.get("installer", False)
             ended = self.attempt(command, more, *rest)
             if ended != "worked" and self.crashed:
                 # Many installers (electron-builder's until 2026) read past the end of their memory, which goes well or not by the size of the environment.
@@ -671,7 +676,12 @@ def main():
             starter.say(event="took")
 
             def run(order=order):
-                starter.start(order)
+                try:
+                    starter.start(order)
+                except OSError:
+                    # A worker exception otherwise disappears when the thread exits.
+                    starter.say(event="failed", program=order.get("program"), tried=[], missing=[])
+                    return
                 subprocess.run(["wineserver", "-w"])   # what it started may still run, such as the program that an installer opens
             working.append(threading.Thread(target=run))
             working[-1].start()
