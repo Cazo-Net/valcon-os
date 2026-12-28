@@ -69,6 +69,7 @@ class App:
         self.known = {}
         self.proton, self.orders, self.trouble = False, 0, None   # about this run: if Proton runs it, how much was started, and what to say if that failed
         self.proton_unavailable = False   # a failed download is not repeated during the same launch
+        self.vc_needed, self.vc_attempted = "", False   # one native prerequisite repair per launch
         self.runtime_trial = None   # a different runtime has not yet proved that it can start the installed program
         self.setup_way = None   # a setup window is not evidence that a program was installed
         self.both = False   # and if this is the second try of the run, after the one with the other of Wine and Proton
@@ -577,13 +578,13 @@ def with_proton(app, lock, title, text):
     return True
 
 
-def wanted(title, words):
-    """Ask if Proton is to be fetched, with a message that has a button for it. True if the user pressed that."""
+def wanted(title, words, action=None):
+    """Ask before a download on a possibly limited network. True if the user pressed the action."""
     import html
     print(title, words, sep="\n", file=sys.stderr)
     try:
         return subprocess.run(["notify-send", "--app-name=Windows apps", "--icon=valcon-store", "--expire-time=60000",
-                               f"--action=get=Get Proton, {support.PROTON_MB} MB", "--", title, html.escape(words)],
+                               f"--action=get={action or f'Get Proton, {support.PROTON_MB} MB'}", "--", title, html.escape(words)],
                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=90, text=True).stdout.strip() == "get"
     except (OSError, subprocess.TimeoutExpired):
         return False
@@ -626,16 +627,27 @@ def run(app, order, facts=None, file=None, folder=None):
                         # installed-program transaction. Do not leave a trusted
                         # engine record for a prefix it may now change.
                         app.save(runtime_base="")
-                trial, before = app.runtime_trial, app.known.get("failed")
+                unconfirmed, before = False, app.known.get("failed")
                 try:
                     order = look_after(app, this, base, file, folder)
+                    if (not order and app.trouble and app.vc_needed and not app.vc_attempted and not stopped(app)
+                            and not this.get("quiet_msi") and not app.both and app.orders == 1
+                            and (this.get("program") is not None and app.known.get("programs") or
+                                 not app.known.get("worked") and not app.known.get("programs"))
+                            and app.known.get("vc14") != [support.VC_VERSION, base.name]):
+                        app.vc_attempted = True
+                        if repair_vc(app, base, this):
+                            order = look_after(app, this, base, file, folder, prepared=True)
+                            if not order and not app.trouble and app.runtime_trial is None and app.known.get("worked") and not app.known.get("failed") and not stopped(app):
+                                app.save(vc14=[support.VC_VERSION, base.name])
                 finally:
                     if app.runtime_trial is not None:
+                        unconfirmed = True
                         RuntimeTrial.recover(app)
                         app.runtime_trial = None
-            if trial and app.known.get("runtime_base") != base.name and not order and not stopped(app):
+            if unconfirmed and not order and not stopped(app):
                 if not app.trouble and app.known.get("failed") == before:
-                    failed(app, f"{app.name} could not start", "The new runtime did not confirm a start. Its previous Windows environment was restored.")
+                    failed(app, f"{app.name} could not start", "The runtime change did not confirm a start. Its previous Windows environment was restored.")
             if app.trouble and this.get("quiet_msi") and not order and not stopped(app):
                 gave_up(app, "Quiet setup did not finish", "Open the MSI again and choose Run it to see the setup questions.")
             elif app.trouble and not order and not stopped(app):
@@ -724,14 +736,14 @@ def setup_request(active, incoming):
     return "no"
 
 
-def look_after(app, order, base, file, folder, fixed=False):
+def look_after(app, order, base, file, folder, fixed=False, prepared=False):
     """Keep the seal open while the app runs, and write down what comes out of it. Returns an order that came when it was closing. fixed: see seal.command()."""
     waiting = []
     step = "again" if app.trouble else "starting"
     if order.get("installer") and not order.get("console") and not app.both and not app.known.get("choice"):
         step = "installer"
     app.steps.say(step, way="Proton" if order["way"] == "Proton" else "Wine")
-    app.proton, app.orders, app.trouble = order["way"] == "Proton", 0, None
+    app.proton, app.orders, app.trouble, app.vc_needed = order["way"] == "Proton", 0, None, ""
     changes = app.changes(file, folder) if folder and not on_overlay(app.place) else None
     from valcon_linux.apps import Door   # it needs this module itself
     links = Door(door(app).parent)
@@ -739,7 +751,7 @@ def look_after(app, order, base, file, folder, fixed=False):
     card = launch.faster_card() if launch.is_game(*app.as_game(order.get("program"))) else {}
     # Wine's timestamp alone cannot distinguish builds with identical
     # wine.inf mtimes. A known engine change always prepares the prefix.
-    words = [*seal.INSIDE, "switch"] if app.runtime_trial is not None and app.known.get("runtime_base") else seal.INSIDE
+    words = [*seal.INSIDE, "switch"] if app.runtime_trial is not None and app.known.get("runtime_base") and not prepared else seal.INSIDE
     command = seal.command(base, app.home, words, FILES, files, folder, changes, fixed, screen=True, net=support.net(), door=links.path, card=card)
     place, opened = door(app), order["path"]
     place.unlink(missing_ok=True)
@@ -840,9 +852,37 @@ def look_after(app, order, base, file, folder, fixed=False):
         return None
     if waiting and sealed.returncode > 0:   # the seal itself could not be made
         if folder and not fixed:   # Linux lays nothing over a folder on some disks, such as sticks with FAT or exFAT
-            return look_after(app, order, base, file, folder, fixed=True)
+            return look_after(app, order, base, file, folder, fixed=True, prepared=prepared)
         raise Problem("Something in Windows support is broken. Remove it in Matjon, the store, under My apps, and open the file again.")
     return waiting[0] if waiting and sealed.returncode == 0 else None
+
+
+def repair_vc(app, base, order):
+    """After the failed seal has closed, repair only this prefix, then retry once.
+    A working installed program's prefix remains recoverable until it proves a start.
+    """
+    try:
+        if not support.vc_ready() and support.metered():
+            app.steps.say("vc-asking")
+            if not wanted(f"Get Visual C++ for {app.name}?", "Microsoft's redistributables are needed once, on a network that may have a limited data plan.", "Get Visual C++"):
+                return False
+        app.steps.say("vc")
+        tell(f"Getting Visual C++ for {app.name}", "Microsoft's verified redistributables are used only in this app's Windows environment.")
+        with telling(lambda share: app.steps.say("waiting" if waiting() else "vc", share)):
+            support.add_vc()
+        if stopped(app):
+            return False
+        if order.get("program") is not None and app.runtime_trial is None:
+            app.runtime_trial = RuntimeTrial(app, base)
+        app.steps.say("vc-install")
+        if support.install_vc(base, app.home):
+            return not stopped(app)
+        if not stopped(app):
+            tell("Visual C++ setup did not finish", "The app will try another supported way if available.")
+    except (Problem, OSError, subprocess.SubprocessError) as error:
+        if not stopped(app):
+            tell("Visual C++ could not be prepared", plain(error))
+    return False
 
 
 def get_net(app, kind, wanted, late):
@@ -931,6 +971,8 @@ def heard(app, word, file, folder):
         if not mine:
             app.save(missing=missing)
         if family := look.runtime_dependency(raw):
+            if look.vc14_dependency(raw):
+                app.vc_needed = raw
             text = f"It needs {missing} ({family}), which this runtime did not supply."
             # There is a bounded second engine try for recognized shared
             # libraries; no arbitrary DLL requests and no change to a user's choice.
