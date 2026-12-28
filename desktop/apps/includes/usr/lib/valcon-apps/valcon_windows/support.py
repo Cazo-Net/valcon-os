@@ -48,8 +48,11 @@ NET = {
     ("x86", 10): {"netcore": "ab57b90dc7e311f60ba0d3ba24bcff7cb0317fffd48d31fa5f19099b66bf495d",
                    "windowsdesktop": "8b43130f8aebc6da6b376b9bc6daaf37594be0b3a22e26a28172f19d69dbf467"},
 }
+NET_FILES = {"netcore": "coreclr.dll", "windowsdesktop": "System.Windows.Forms.dll", "fxr": "hostfxr.dll"}
+NET_LOCATIONS = {**{part: f"shared/{name}" for part, name in NET_PARTS.items()}, "fxr": "host/fxr"}
 NET_MB = 78   # each of these, about
 FREE_GB, PROTON_FREE_GB = 2.5, 4
+MANAGED, RETIRED = ".valcon-runtime-lease-v1", ".valcon-runtime-retired"
 TAG = "Signature: 8a477f597d28d172789f06886806bc55\n# Valcon can fetch this again, so backups leave it out.\n"
 
 
@@ -81,14 +84,66 @@ def protons_3d(patience=8):
 
 
 @contextlib.contextmanager
-def locked(folder, how=0):
+def locked(folder, how=0, *, shared=False):
     """Hold a folder's own lock. It ends with this process, however that ends."""
     lock = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
     try:
-        fcntl.flock(lock, fcntl.LOCK_EX | how)
+        fcntl.flock(lock, (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | how)
         yield
     finally:
         os.close(lock)
+
+
+def prune_retired(base):
+    """With the cache root locked, remove only a retired, lease-aware generation that nobody is using."""
+    if base.is_symlink() or not (base / MANAGED).is_file() or not (base / RETIRED).is_file():
+        return
+    with contextlib.suppress(FileNotFoundError, BlockingIOError), locked(base, fcntl.LOCK_NB):
+        shutil.rmtree(base)
+
+
+@contextlib.contextmanager
+def use(base, proton=False):
+    """Pin the runtime before copying its prefix or binding it into a sandbox.
+    Publication and lease acquisition share the root lock, so a selected path cannot vanish between them.
+    """
+    with contextlib.ExitStack() as stack:
+        with locked(PLACE):
+            if not base.is_dir():
+                base = ready(proton=proton)
+            if base is None or not base.is_dir():
+                raise Problem("The Windows runtime is no longer here. Get Windows support in Matjon again.")
+            stack.enter_context(locked(base, shared=True))
+            kind, version = ("proton", PROTON_VERSION) if proton else ("support", VERSION)
+            if base.name == f"{kind}-{version}":
+                (base / RETIRED).unlink(missing_ok=True)   # explicitly selecting this version again, e.g. rollback
+        try:
+            yield base
+        finally:
+            stack.close()   # release the shared lease before trying exclusive cleanup
+            # Cleanup is opportunistic; a failed cleanup must not obscure an app's result.
+            with contextlib.suppress(OSError), locked(PLACE):
+                prune_retired(base)
+
+
+def publish(new, kind, version):
+    """Publish a prepared generation atomically, without touching runtimes mounted by applications."""
+    target = PLACE / f"{kind}-{version}"
+    (new / MANAGED).touch()
+    with locked(PLACE):
+        if target.exists() or target.is_symlink():
+            if not target.is_symlink() and (target / "home").is_dir() and (target / "wine").is_dir():
+                (target / RETIRED).unlink(missing_ok=True)
+                return   # same version already installed; never overwrite its live files
+            raise Problem("Windows support has an incomplete runtime. Remove Windows support in Matjon and try again.")
+        new.rename(target)
+        for other in PLACE.glob(f"{kind}-*"):
+            # Older Valcon versions never took leases. We cannot prove those runtimes are idle,
+            # especially during an OS update, so preserve them until explicit removal.
+            if other != target and not other.is_symlink() and (other / MANAGED).is_file():
+                with contextlib.suppress(OSError):
+                    (other / RETIRED).touch()
+                    prune_retired(other)
 
 
 @contextlib.contextmanager
@@ -107,12 +162,23 @@ def tidy():
         for left in PLACE.glob("new-*"):
             with contextlib.suppress(FileNotFoundError, BlockingIOError), locked(left, fcntl.LOCK_NB):   # it is gone, or still in use
                 shutil.rmtree(left, ignore_errors=True)
+        for kind in ("support", "proton"):
+            for previous in PLACE.glob(f"{kind}-*"):
+                with contextlib.suppress(OSError):
+                    prune_retired(previous)
 
 
 def add():
     if (old := ready()) and old.name == f"support-{VERSION}":
         return
     PLACE.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with (PLACE / "wine.lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not (old := ready()) or old.name != f"support-{VERSION}":
+            fetch_wine()
+
+
+def fetch_wine():
     tidy()
     if shutil.disk_usage(PLACE).free < FREE_GB * 10**9:
         raise Problem(f"Windows support needs {FREE_GB} GB of free disk space.")
@@ -147,6 +213,7 @@ def metered(patience=2):
 
 
 def add_proton():
+    PLACE.mkdir(parents=True, exist_ok=True, mode=0o700)
     with (PLACE / "proton.lock").open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)   # two programs may need it at the same time
         if not (old := ready(proton=True)) or old.name != f"proton-{PROTON_VERSION}":
@@ -172,19 +239,14 @@ def fetch_proton():
 
 
 def prepare(new, kind, version):
-    """Make the untouched Windows for this Wine, and put both in place of the version before."""
+    """Make the untouched Windows for this Wine, and publish the verified generation."""
     tell(.82, "Preparing Windows")
     (new / "home").mkdir()
     code = seal.start(seal.command(new, new / "home", [*seal.INSIDE, "prepare"]), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                       stderr=subprocess.DEVNULL).wait()
     if code or not all((new / "home/.wine" / part).is_file() for part in ("system.reg", "drive_c/windows/syswow64/kernel32.dll")):
         raise Problem("Windows support could not be prepared.")
-    target = PLACE / f"{kind}-{version}"
-    shutil.rmtree(target, ignore_errors=True)
-    new.rename(target)
-    for other in PLACE.glob(f"{kind}-*"):
-        if other != target:
-            shutil.rmtree(other, ignore_errors=True)
+    publish(new, kind, version)
 
 
 def net():
@@ -202,11 +264,26 @@ def net_missing(kind, wanted):
     """
     fits = [version for version in NET_VERSIONS if version >= wanted]
     versions = [version for version in NET_VERSIONS if fits and version <= fits[0] and (kind, version) in NET]
-    return [version for version in versions if not (net() / kind / "host/fxr" / NET_VERSIONS[version]).exists()]
+    return [version for version in versions if not net_ready(kind, version)]
+
+
+def net_ready(kind, version):
+    root, number = net() / kind, NET_VERSIONS[version]
+    return all((root / NET_LOCATIONS[part] / number / name).is_file() for part, name in NET_FILES.items())
 
 
 def add_net(kind, version):
-    """Get a version of .NET. Programs that run already see it too, and its last part is the one that they look for first."""
+    """One verified download per architecture/version, even when several apps need it at once."""
+    if (kind, version) not in NET:
+        raise Problem("This .NET runtime is not supported.")
+    with (net() / f".{kind}-{version}.lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not net_ready(kind, version):
+            fetch_net(kind, version)
+
+
+def fetch_net(kind, version):
+    """Get all parts before publishing. The host, which discovers the other parts, is published last."""
     import zipfile   # here, because only this needs it, and every start of a program loads this module
     number, place = NET_VERSIONS[version], net()
     tidy()
@@ -223,14 +300,20 @@ def add_net(kind, version):
                         place = new / ("fxr" if (name := os.path.basename(entry)) == "hostfxr.dll" else part)
                         place.mkdir(exist_ok=True)
                         (place / name).write_bytes(archive.read(entry))
-        for part, place in (*((part, f"shared/{name}") for part, name in NET_PARTS.items()), ("fxr", "host/fxr")):
+        if not all((new / part / name).is_file() for part, name in NET_FILES.items()):
+            raise Problem("The .NET download did not contain all required parts.")
+        for part, place in NET_LOCATIONS.items():
             target = net() / kind / place / number
             target.parent.mkdir(parents=True, exist_ok=True)
-            try:
+            if not target.exists():
                 (new / part).rename(target)
-            except OSError:
-                if not target.exists():   # or else another program needed it at the same time
-                    raise
+            else:
+                # Repair a partial cache without replacing files that other apps may have mapped.
+                for file in (new / part).iterdir():
+                    with contextlib.suppress(FileExistsError):
+                        os.link(file, target / file.name)
+        if not net_ready(kind, version):
+            raise Problem("The .NET runtime could not be prepared.")
 
 
 def unpack(archive, target, *options):

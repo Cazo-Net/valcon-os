@@ -1454,6 +1454,98 @@ class TestProgress(Base):
 
 
 class TestDownloads(Base):
+    def generation(self, name, managed=False):
+        base = support.PLACE / name
+        (base / "home").mkdir(parents=True)
+        (base / "wine").mkdir()
+        (base / "wine/engine").write_text(name)
+        if managed:
+            (base / support.MANAGED).touch()
+        return base
+
+    def test_publish_keeps_live_runtime_until_last_lease(self):
+        for kind, proton in (("support", False), ("proton", True)):
+            with self.subTest(kind=kind):
+                old = self.generation(f"{kind}-old", managed=True)
+                legacy = self.generation(f"{kind}-legacy")
+                staged = self.generation(f"candidate-{kind}")
+                with support.use(old, proton=proton), mock.patch.object(support, "VERSION" if not proton else "PROTON_VERSION", "new"):
+                    with support.use(old, proton=proton):
+                        support.publish(staged, kind, "new")
+                        self.assertTrue((old / support.RETIRED).is_file())
+                        self.assertEqual((old / "wine/engine").read_text(), old.name)
+                        self.assertEqual(support.ready(proton=proton).name, f"{kind}-new")
+                        support.tidy()
+                        self.assertTrue(old.exists())
+                    self.assertTrue(old.exists())
+                self.assertFalse(old.exists())
+                self.assertTrue(legacy.exists())
+                with mock.patch.object(support, "VERSION" if not proton else "PROTON_VERSION", "new"):
+                    with support.use(old, proton=proton) as selected:
+                        self.assertEqual(selected.name, f"{kind}-new")
+
+    def test_same_version_cannot_replace_a_running_generation(self):
+        base = self.generation("support-version", managed=True)
+        candidate = self.generation("candidate")
+        with support.use(base):
+            support.publish(candidate, "support", "version")
+            self.assertEqual((base / "wine/engine").read_text(), base.name)
+        self.assertTrue(candidate.exists())
+        self.assertTrue(base.exists())
+
+    def test_app_keeps_its_runtime_while_a_new_one_is_published(self):
+        base = self.generation("support-old", managed=True)
+        candidate = self.generation("candidate")
+        app = self.app(runtime_base=base.name, programs=[{"name": "App", "path": "app.exe", "way": "Windows 10", "game": 0}])
+        app.home.mkdir()
+        order = {"path": "app.exe", "program": 0, "way": None}
+        def look_after(app, this, running, *args):
+            self.assertEqual(running, base)
+            support.publish(candidate, "support", "new")
+            self.assertTrue((running / support.RETIRED).is_file())
+            self.assertTrue((running / "wine/engine").is_file())
+        with mock.patch.object(apps, "ask", return_value=None), mock.patch.object(apps, "layer", return_value=(base, order)), \
+                mock.patch.object(apps, "look_after", side_effect=look_after) as running:
+            apps.run(app, order)
+        running.assert_called_once()
+        self.assertFalse(base.exists())
+
+    def test_tidy_reclaims_retired_generation_after_launcher_dies(self):
+        base = self.generation("support-old", managed=True)
+        candidate = self.generation("candidate")
+        code = f"import sys, time; sys.path.insert(0, {str(pathlib.Path(apps.__file__).parents[1])!r}); from valcon_windows import support\n" \
+               "with support.use(support.PLACE / 'support-old'): print('ready', flush=True); time.sleep(60)"
+        with subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE) as other:
+            self.assertEqual(other.stdout.readline().strip(), b"ready")
+            try:
+                support.publish(candidate, "support", "new")
+                support.tidy()
+                self.assertTrue(base.exists())
+            finally:
+                other.kill()
+        support.tidy()
+        self.assertFalse(base.exists())
+
+    def test_wine_download_is_single_flight(self):
+        entered, finish = threading.Event(), threading.Event()
+        def fetch():
+            entered.set()
+            self.assertTrue(finish.wait(5))
+            self.generation(f"support-{support.VERSION}")
+        with mock.patch.object(support, "fetch_wine", side_effect=fetch) as get:
+            first = threading.Thread(target=support.add)
+            second = threading.Thread(target=support.add)
+            first.start()
+            try:
+                self.assertTrue(entered.wait(5))
+                second.start()
+            finally:
+                finish.set()
+                first.join(5)
+                second.join(5)
+            self.assertFalse(first.is_alive() or second.is_alive())
+            get.assert_called_once()
+
     def test_one_that_was_cut_off_goes_away(self):
         code = f"import sys, time; sys.path.insert(0, {str(pathlib.Path(apps.__file__).parents[1])!r}); from valcon_windows import support\n" \
                "with support.fresh() as new: (new / 'part').touch(); print(flush=True); time.sleep(60)"
@@ -1474,18 +1566,55 @@ class TestNet(Base):
         for kind, wanted, versions in (("x64", 3, [8]), ("x64", 8, [8]), ("x86", 9, [8, 10]), ("x64", 11, []), ("arm64", 8, [])):
             self.assertEqual(support.net_missing(kind, wanted), versions)
 
+    def test_two_apps_share_one_dependency_download(self):
+        from concurrent.futures import ThreadPoolExecutor
+        entered, finish = threading.Event(), threading.Event()
+        def fetch(kind, version):
+            entered.set()
+            self.assertTrue(finish.wait(5))
+            for part, name in support.NET_FILES.items():
+                path = support.net() / kind / support.NET_LOCATIONS[part] / support.NET_VERSIONS[version] / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+        with mock.patch.object(support, "fetch_net", side_effect=fetch) as get, ThreadPoolExecutor(2) as pool:
+            one = pool.submit(support.add_net, "x64", 10)
+            try:
+                self.assertTrue(entered.wait(5))
+                two = pool.submit(support.add_net, "x64", 10)
+            finally:
+                finish.set()
+            one.result(timeout=5)
+            two.result(timeout=5)
+            get.assert_called_once_with("x64", 10)
+        self.assertEqual(support.net_missing("x64", 9), [8])
+
     def test_its_parts_land_where_programs_look(self):
         def package(url, checksum, target):
             self.assertIn(checksum, support.NET["x86", 8].values())
             self.assertRegex(url, r"^https://api\.nuget\.org/v3-flatcontainer/microsoft\.(netcore|windowsdesktop)\.app\.runtime\.win-x86/")
             with zipfile.ZipFile(target, "w") as archive:
-                for name in ("runtimes/win-x86/lib/net8.0/A.dll", "runtimes/win-x86/native/hostfxr.dll", "LICENSE.TXT", "runtimes/win-x86/lib/../../../../evil"):
+                for name in (f"runtimes/win-x86/lib/net8.0/{support.NET_FILES['netcore' if 'netcore' in url else 'windowsdesktop']}", "runtimes/win-x86/lib/net8.0/A.dll", "runtimes/win-x86/native/hostfxr.dll", "LICENSE.TXT", "runtimes/win-x86/lib/../../../../evil"):
                     archive.writestr(name, "x")
-        with mock.patch.object(support, "download", package):
+        number = support.NET_VERSIONS[8]
+        # A previous interrupted/partial cache with just the host must not appear ready.
+        host = support.net() / "x86" / "host/fxr" / number / "hostfxr.dll"
+        host.parent.mkdir(parents=True)
+        host.write_text("keep")
+        self.assertEqual(support.net_missing("x86", 8), [8])
+        with mock.patch.object(support, "download", side_effect=package) as get:
             support.add_net("x86", 8)
+            support.add_net("x86", 8)
+            self.assertEqual(get.call_count, 2)
+            # Repair a missing component, retaining the files already in place.
+            desktop = support.net() / "x86" / support.NET_LOCATIONS["windowsdesktop"] / number / support.NET_FILES["windowsdesktop"]
+            desktop.unlink()
+            self.assertEqual(support.net_missing("x86", 8), [8])
+            support.add_net("x86", 8)
+            self.assertEqual(get.call_count, 4)
+        self.assertEqual(host.read_text(), "keep")
         found = {str(path.relative_to(support.net() / "x86")) for path in (support.net() / "x86").rglob("*") if path.is_file()}
         version = support.NET_VERSIONS[8]
-        self.assertEqual(found, {f"host/fxr/{version}/hostfxr.dll"} | {f"shared/{name}/{version}/{file}" for name in support.NET_PARTS.values() for file in ("A.dll", "evil")})
+        self.assertEqual(found, {f"host/fxr/{version}/hostfxr.dll"} | {f"shared/{name}/{version}/{file}" for part, name in support.NET_PARTS.items() for file in ("A.dll", "evil", support.NET_FILES[part])})
         self.assertEqual([path.name for path in support.PLACE.iterdir()], ["dotnet"])
         self.assertEqual(support.net_missing("x86", 9), [10])
 
@@ -1897,7 +2026,10 @@ class TestSeal(Base):
 
         def add(kind, version):
             got.append(version)
-            (support.net() / kind / "host/fxr" / support.NET_VERSIONS[version]).mkdir(parents=True)
+            for part, name in support.NET_FILES.items():
+                path = support.net() / kind / support.NET_LOCATIONS[part] / support.NET_VERSIONS[version] / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
         with mock.patch.object(support, "add_net", add):
             apps.open_file(path)
             self.assertEqual((got, len(self.told)), ([8], 1))
