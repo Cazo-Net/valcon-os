@@ -754,6 +754,21 @@ class TestInside(unittest.TestCase):
         self.assertEqual((len(written), len(note[0])), (1, 64))
         self.assertIn('[HKEY_LOCAL_MACHINE\\System\\CurrentControlSet\\Services\\winebus]\n"DisableHidraw"=dword:00000001\n', written[0])   # else a DualSense does nothing
 
+    def test_squirrel_tray_key(self):
+        """Older Squirrel installers expect the tray key, even with no icons."""
+        import hashlib
+        key = r"HKEY_CURRENT_USER\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\TrayNotify"
+        previous = {k: v for k, v in inside.SETTINGS.items() if k != key}
+        old = hashlib.sha256(repr((previous, inside.FONT_FILES)).encode()).hexdigest()
+        for note in ("", old):
+            with self.subTest(note=note), tempfile.TemporaryDirectory() as folder:
+                place, written = pathlib.Path(folder), []
+                with mock.patch.multiple(inside, HOME=place, DRIVE=place, wine=lambda *args: written.append(pathlib.Path(args[-1]).read_text())), \
+                        mock.patch.object(inside.keyboard, "noted", return_value=note):
+                    self.assertTrue(inside.settings())
+                self.assertIn(f"[{key}]\n\n", written[0])
+                self.assertNotIn("IconStreams", written[0])
+
     def test_fonts_that_valcon_adds_are_listed(self):
         """Wine leaves a font in its own folder out of the list that newer programs read. Without it, Chromium drew every letter slanted."""
         with tempfile.TemporaryDirectory() as folder:
