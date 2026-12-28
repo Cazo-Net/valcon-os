@@ -449,6 +449,13 @@ class Starter:
                 name = target(pathlib.Path(path).read_bytes())[0].rpartition("\\")[2]
         ways = sorted(WAYS, key=lambda way: way != known)[:order.get("tries")] if name.lower().endswith(".exe") else ["Windows 10"]
         command = {"exe": ["wine", path], "msi": ["wine", "msiexec", "/i", path]}.get(kind, ["wine", "start", "/wait", "/unix", path])
+        if kind == "msi" and order.get("quiet_msi"):
+            # One explicit attempt. A silent installer can add its shortcuts
+            # after msiexec exits. Let the final scan decide before reporting.
+            LOG.write_bytes(b"")
+            self.attempt([*command, "/qn", "REBOOT=ReallySuppress"], {}, os.path.dirname(path), lambda: None, installer=True)
+            self.quiet.append({"program": order.get("program"), "way": ways[0]})
+            return
         if order.get("console"):   # in a window that stays, so that its words can be read
             command = ["wine", "wineconsole", "cmd", "/k", "call", "Z:" + path.replace("/", "\\")]
 

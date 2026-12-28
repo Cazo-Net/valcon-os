@@ -1,0 +1,63 @@
+name: Wine MSI integration
+on:
+  push:
+    branches: [codex/check-quiet-msi]
+permissions: {}
+jobs:
+  wine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Fetch exact revision and install packaged Wine
+        run: |
+          git init -q .
+          git fetch -q --depth=1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends wine wine64 xvfb xauth wixl
+      - name: Package Wine's own Notepad in a local MSI
+        run: |
+          cp "$(find /usr/lib -iname notepad.exe -path '*/x86_64-windows/*' -print -quit)" Example.exe
+          cat > sample.wxs <<'XML'
+          <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+            <Product Id="*" Name="Example" Language="1033" Version="1.0.0" Manufacturer="Test" UpgradeCode="981AF55A-928F-4891-AF40-506EDE381FB4">
+              <Package InstallerVersion="200" Compressed="yes" InstallScope="perMachine"/>
+              <Media Id="1" Cabinet="sample.cab" EmbedCab="yes"/>
+              <Directory Id="TARGETDIR" Name="SourceDir">
+                <Directory Id="ProgramFiles64Folder">
+                  <Directory Id="INSTALLDIR" Name="Example">
+                    <Component Id="Payload" Guid="3A48B446-3E0C-4E87-B9FF-ED79A45D844B" Win64="yes">
+                      <File Id="Program" Name="Example.exe" Source="Example.exe" KeyPath="yes"/>
+                    </Component>
+                  </Directory>
+                </Directory>
+              </Directory>
+              <Feature Id="Main" Level="1"><ComponentRef Id="Payload"/></Feature>
+            </Product>
+          </Wix>
+          XML
+          wixl -a x64 -o 'Sample Setup[64].msi' sample.wxs
+      - name: Run Valcon installer and discovery with Wine and a virtual screen
+        run: |
+          export HOME="$RUNNER_TEMP/wine-test"
+          mkdir -p "$HOME"
+          export WINEPREFIX="$HOME/.wine" WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml="
+          export PYTHONPATH="$PWD/desktop/apps/includes/usr/lib/valcon-apps/valcon_windows"
+          timeout 180 xvfb-run -a python3 -u - <<'PY'
+          import inside, subprocess, pathlib
+          from unittest.mock import patch
+          subprocess.run(["wineboot","-i"],check=True)
+          subprocess.run(["wineserver","-w"],check=True)
+          starter = inside.Starter()
+          file = pathlib.Path("Sample Setup[64].msi").absolute()
+          starter.start({"path":str(file), "quiet_msi":True, "installer":True})
+          subprocess.run(["wineserver","-w"],check=True)
+          assert (inside.DRIVE / "Program Files/Example/Example.exe").read_bytes() == pathlib.Path("Example.exe").read_bytes(), inside.log_end()[-500:]
+          assert len(starter.quiet)==1
+          events=[]
+          starter.say=lambda **event: events.append(event)
+          with patch.object(inside,"icon",return_value=""), patch.object(inside,"game",return_value=0):
+              starter.programs(thorough=True)
+          assert any(p["name"]=="Example" for event in events for p in event["programs"]), events
+          print("PASS installed and discovered Example using Wine")
+          PY
