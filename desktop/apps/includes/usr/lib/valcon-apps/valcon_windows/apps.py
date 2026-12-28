@@ -613,25 +613,26 @@ def run(app, order, facts=None, file=None, folder=None):
             base, this = layer(app, order, lock)
             if base is None:
                 raise Problem("The Windows runtime is no longer here. Get Windows support in Matjon again.")
-            app.make(base)
-            # Installed applications share a private prefix. Try an engine
-            # change against a recovery copy, including a new version of the
-            # same engine. Ordinary starts on the same build incur no copy.
-            if app.known.get("runtime_base") != base.name:
-                if this.get("program") is not None and app.known.get("programs"):
-                    app.runtime_trial = RuntimeTrial(app, base)
-                elif app.known.get("runtime_base"):
-                    # An installer or standalone file does not use this
-                    # installed-program transaction. Do not leave a trusted
-                    # engine record for a prefix it may now change.
-                    app.save(runtime_base="")
-            trial, before = app.runtime_trial, app.known.get("failed")
-            try:
-                order = look_after(app, this, base, file, folder)
-            finally:
-                if app.runtime_trial is not None:
-                    RuntimeTrial.recover(app)
-                    app.runtime_trial = None
+            with support.use(base, proton=this.get("way") == "Proton") as base:
+                app.make(base)
+                # Installed applications share a private prefix. Try an engine
+                # change against a recovery copy, including a new version of the
+                # same engine. Ordinary starts on the same build incur no copy.
+                if app.known.get("runtime_base") != base.name:
+                    if this.get("program") is not None and app.known.get("programs"):
+                        app.runtime_trial = RuntimeTrial(app, base)
+                    elif app.known.get("runtime_base"):
+                        # An installer or standalone file does not use this
+                        # installed-program transaction. Do not leave a trusted
+                        # engine record for a prefix it may now change.
+                        app.save(runtime_base="")
+                trial, before = app.runtime_trial, app.known.get("failed")
+                try:
+                    order = look_after(app, this, base, file, folder)
+                finally:
+                    if app.runtime_trial is not None:
+                        RuntimeTrial.recover(app)
+                        app.runtime_trial = None
             if trial and app.known.get("runtime_base") != base.name and not order and not stopped(app):
                 if not app.trouble and app.known.get("failed") == before:
                     failed(app, f"{app.name} could not start", "The new runtime did not confirm a start. Its previous Windows environment was restored.")
