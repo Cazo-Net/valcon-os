@@ -64,6 +64,9 @@ FONT_FILES = {"arial.ttf": ("LiberationSans-Regular.ttf", "Liberation Sans"), "a
 FONT_LISTS = [rf"HKEY_LOCAL_MACHINE\Software\{part}Microsoft\Windows NT\CurrentVersion\Fonts" for part in ("", "Wow6432Node\\")]
 POWERSHELL = r"PowerShell\1\ShellIds\Microsoft.PowerShell"
 SETTINGS = {
+    # Older Squirrel installers can crash during tray cleanup if this key is absent.
+    # Create only the key so existing icon preferences stay intact.
+    r"HKEY_CURRENT_USER\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\TrayNotify": {},
     r"HKEY_CURRENT_USER\Software\Wine\Fonts\Replacements": {name: ours for ours, names in FONTS.items() for name in names},
     r"HKEY_CURRENT_USER\Control Panel\Desktop": {"FontSmoothingGamma": 1400},   # Java 8 ends if smooth text has none
     r"HKEY_CURRENT_USER\Software\Wine\AppDefaults\msedgewebview2.exe": {"Version": "win7"},   # web pages in a window stay empty otherwise
