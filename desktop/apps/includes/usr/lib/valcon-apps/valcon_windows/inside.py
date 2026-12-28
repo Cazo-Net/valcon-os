@@ -8,6 +8,7 @@ import contextlib
 import ctypes
 import filecmp
 import hashlib
+import itertools
 import json
 import os
 import pathlib
@@ -525,11 +526,76 @@ class Starter:
                      and not OWN.intersection(part.lower() for part in file.relative_to(folder).parts)]
             top = min((len(file.parts) for file in found), default=0)
             files = {file.stem: file for file in sorted(found, key=lambda file: -file.stat().st_size) if len(file.parts) == top}
-            files = dict(list(files.items())[:3])
+            files = dict(list(files.items())[:3]) or user_programs()
         if (now := sorted(map(str, files.values()))) != self.known and (now or thorough):   # while a program is updated, there are none for a moment
             self.known = now
             self.say(event="programs", programs=[{"name": name, "path": os.path.relpath(file, DRIVE), "icon": icon(file), "game": game(file)}
                                                  for name, file in list(files.items())[:40]])
+
+
+# AppData is also used for caches and transient installers. Only examine a
+# small number of entries in a product or vendor/product directory, never a
+# symlink or a temporary/cache directory. A matching PE executable is stronger
+# evidence than the largest arbitrary executable in the user's profile.
+APPDATA_SKIP = {"temp", "tmp", "cache", "caches", "packages", "microsoft", "windows", "wine", "crashdumps", "squirreltemp", "programs"}
+
+
+def user_programs(limit=2048):
+    """Recover per-user installations without Start menu shortcuts.
+
+    Only report unambiguous executable/directory-name matches. Do not choose
+    between versions or similarly named executables with no shortcut to say
+    which one the installer intended. The caller is inside the existing seal.
+    """
+    from valcon_windows import look
+    root = DRIVE / "users/windows/AppData"
+    if any(place.is_symlink() for place in (DRIVE / "users", DRIVE / "users/windows", root)):
+        return {}
+    found = {}
+    remaining = limit
+
+    def entries(place):
+        nonlocal remaining
+        if remaining <= 0 or place.is_symlink():
+            return []
+        try:
+            with os.scandir(place) as listing:
+                batch = list(itertools.islice(listing, remaining + 1))
+            remaining -= len(batch)
+            if remaining < 0:
+                return []
+            return batch
+        except OSError:
+            return []
+
+    def directory(entry):
+        try:
+            return entry.is_dir(follow_symlinks=False) and entry.name.lower() not in APPDATA_SKIP and not entry.name.startswith(".")
+        except OSError:
+            return False
+
+    def scan(place, depth):
+        for entry in entries(place):
+            if directory(entry) and depth:
+                scan(pathlib.Path(entry.path), depth - 1)
+            elif entry.name.lower().endswith(".exe") and look.same_name(pathlib.Path(entry.name).stem) == look.same_name(place.name):
+                try:
+                    if not entry.is_file(follow_symlinks=False) or HELPERS.search(entry.name):
+                        continue
+                    path = pathlib.Path(entry.path)
+                    facts = look.look(path)
+                    if facts.get("run") == "exe" and not facts.get("stop"):
+                        found.setdefault(look.same_name(path.stem), []).append(path)
+                except (OSError, ValueError):
+                    continue
+
+    for base in (root / "Local", root / "Roaming"):
+        for entry in entries(base):
+            if directory(entry):
+                scan(pathlib.Path(entry.path), 1)
+    if remaining <= 0:
+        return {}   # an incomplete search cannot tell which matches are unique
+    return dict(list((paths[0].stem, paths[0]) for _, paths in sorted(found.items()) if len(paths) == 1)[:3])
 
 
 def squirrel(path):
