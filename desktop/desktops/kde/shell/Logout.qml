@@ -15,6 +15,9 @@ import "countdown.js" as Countdown
 
 Item {
     id: root
+    LoggingCategory { id: motionLog; name: "valcon.motion"; defaultLogLevel: LoggingCategory.Warning }
+    onVisibleChanged: console.debug(motionLog, "logout visible", visible)
+    Component.onCompleted: console.debug(motionLog, "logout ready", width, height)
     width: screenGeometry.width
     height: screenGeometry.height
 
@@ -150,6 +153,9 @@ Item {
 
     Valcon.Card {
         id: strip
+        // Keep the desktop covered from the first frame. Fade just the controls.
+        opacity: 0
+        NumberAnimation on opacity { to: 1; duration: 180; easing.type: Easing.OutCubic }
         x: (root.width - width) / 2
         y: Math.min(root.height / 2 + 145 / Screen.devicePixelRatio - 46, root.height - 190)
         width: choices.implicitWidth + 12
@@ -261,7 +267,4 @@ Item {
         color: root.ink
         font { family: Kirigami.Theme.defaultFont.family; pixelSize: 15 }
     }
-
-    opacity: 0
-    NumberAnimation on opacity { to: 1; duration: 180; easing.type: Easing.OutCubic }
 }
