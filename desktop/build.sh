@@ -34,8 +34,8 @@ if [ -n "$snapshot" ]; then
 	security=http://snapshot.debian.org/archive/debian-security/$snapshot
 fi
 # Where the finished system gets Debian's packages. finish-apt.sh puts these in place of a snapshot.
-final=http://deb.debian.org/debian
-final_security=http://deb.debian.org/debian-security
+final=https://deb.debian.org/debian
+final_security=https://deb.debian.org/debian-security
 [ -z "$snapshot" ] || { final=$mirror; final_security=$security; }
 # The time that everything made by this build carries: that of the commit, not of the day of the build.
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git -C "$top" log -1 --format=%ct)}"
@@ -78,7 +78,7 @@ fi
 rm -f "$builder/etc/apt/apt.conf.d/99proxy"
 [ -z "$proxy" ] || echo "Acquire::http::Proxy \"$proxy\";" > "$builder/etc/apt/apt.conf.d/99proxy"
 # What the build itself needs. A desktop and our own apps can add more, such as a compiler.
-tools="live-build librsvg2-bin python3 fonts-inter grub-common qt6-l10n-tools"
+tools="live-build ca-certificates librsvg2-bin python3 fonts-inter grub-common qt6-l10n-tools"
 for list in "$here/desktops/$desktop/build-packages.list" "$here/apps/build-packages.list"; do
 	[ ! -f "$list" ] || tools="$tools $(grep -v '^#' "$list" | tr '\n' ' ')"
 done
@@ -138,7 +138,7 @@ for part in "$here/common" "$here/installer" "$here/undo" "$here/storage" "$here
 		chmod +x "$c/hooks/normal/$(basename "$h")"
 	done
 done
-[ -z "$snapshot" ] || sed -i "s,^URIs: http://deb.debian.org/debian$,URIs: $mirror," "$c/includes.chroot/etc/apt/sources.list.d/valcon-firmware.sources"
+[ -z "$snapshot" ] || sed -i "s,^URIs: https://deb.debian.org/debian$,URIs: $mirror," "$c/includes.chroot/etc/apt/sources.list.d/valcon-firmware.sources"
 # What has to be compiled of our own apps: the traffic counter of Task Monitor, Darjon
 # and Kalmon. Their tests are for the finished system, so they stay out of the image.
 rm -rf "$work/traffic" "$work/native"
