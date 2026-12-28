@@ -15,6 +15,8 @@ systemd-sysusers || true
 
 # Settings, changed files of Debian's and what is gone, and then the early start and the boot menu.
 /usr/lib/valcon-system/place-files
+# Upgrade the Debian sources on existing installations too.
+sh /usr/lib/valcon/https-debian /etc/apt
 
 # The boot menu reads its pictures from here, because it can't read an encrypted disk.
 if [ -d /boot/grub/themes/valcon ] && ! diff -rq /usr/share/grub/themes/valcon /boot/grub/themes/valcon >/dev/null; then

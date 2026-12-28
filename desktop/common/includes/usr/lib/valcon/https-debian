@@ -1,0 +1,14 @@
+#!/bin/sh
+# On fresh images and upgrades, change only the Debian mirror entries Valcon ships.
+# Keep other hosts, suite selection, keyrings, proxy settings and comments intact.
+set -eu
+cd "$1"
+upgrade() {
+    [ -f "$1" ] && [ ! -L "$1" ] || return 0
+    if grep -Eq "$2" "$1"; then
+        sed -Ei "\%$2%s,http://deb\\.debian\\.org/,https://deb.debian.org/," "$1"
+    fi
+}
+mirror='http://deb\.debian\.org/debian(-security)?/?([[:blank:]]|$)'
+upgrade sources.list "^[[:blank:]]*deb(-src)?[[:blank:]]+(\\[[^]]*\\][[:blank:]]+)?$mirror"
+upgrade sources.list.d/valcon-firmware.sources "^URIs:[[:blank:]]+$mirror"

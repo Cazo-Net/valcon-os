@@ -1,6 +1,6 @@
 # Debian's next version, only for the firmware of Intel's sound chips. See preferences.d/valcon-firmware.pref.
 Types: deb
-URIs: http://deb.debian.org/debian
+URIs: https://deb.debian.org/debian
 Suites: forky
 Components: non-free-firmware
 Architectures: amd64

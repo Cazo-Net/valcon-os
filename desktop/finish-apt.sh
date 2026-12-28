@@ -11,7 +11,7 @@ root=$1 snapshot=${2:-}
 cd "$root"
 if [ -n "$snapshot" ]; then
 	old=snapshot.debian.org/archive
-	sed -i "s,http://$old/\(debian\|debian-security\)/$snapshot/\?\( \|$\),http://deb.debian.org/\1\2," \
+	sed -i "s,http://$old/\(debian\|debian-security\)/$snapshot/\?\( \|$\),https://deb.debian.org/\1\2," \
 		etc/apt/sources.list etc/apt/sources.list.d/valcon-firmware.sources
 	for list in var/lib/apt/lists/snapshot.debian.org_archive_*; do
 		new=$(basename "$list" | sed "s,^snapshot.debian.org_archive_\(debian\|debian-security\)_${snapshot}_,deb.debian.org_\1_,")
@@ -21,6 +21,8 @@ if [ -n "$snapshot" ]; then
 	left=$(grep -rl "$old" etc/apt || true)$(find var/lib/apt/lists -name 'snapshot*')
 	[ -z "$left" ] || { echo "finish-apt.sh: these still name the snapshot: $left" >&2; exit 1; }
 fi
+# Also normalize sources left by live-build in a non-snapshot chroot.
+sh usr/lib/valcon/https-debian etc/apt
 # See build.sh. The installed system may turn Valcon's update source on.
 rm var/lib/valcon/updates-auto-enabled
 rmdir --ignore-fail-on-non-empty var/lib/valcon
