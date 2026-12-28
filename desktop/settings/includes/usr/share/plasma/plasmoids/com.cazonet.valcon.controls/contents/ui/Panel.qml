@@ -23,8 +23,13 @@ Item {
     Layout.minimumWidth: Kirigami.Units.gridUnit * 22
     Layout.preferredWidth: Kirigami.Units.gridUnit * 22
     Layout.maximumWidth: Kirigami.Units.gridUnit * 22
-    // A page with a list needs room also where there are few switches.
-    Layout.minimumHeight: Math.max(main.implicitHeight + Kirigami.Units.largeSpacing * 2, page === "" ? 0 : Kirigami.Units.gridUnit * 26)
+    // Keep one popup frame for the sliders and lists. Closing a list resets
+    // page while Plasma can still be drawing the outgoing popup and shadow.
+    clip: true
+    LoggingCategory { id: motionLog; name: "valcon.motion"; defaultLogLevel: LoggingCategory.Warning }
+    onHeightChanged: console.debug(motionLog, "quick height", height)
+    onPageChanged: console.debug(motionLog, "quick page", page || "controls")
+    Layout.minimumHeight: Math.max(main.implicitHeight + Kirigami.Units.largeSpacing * 2, Kirigami.Units.gridUnit * 26)
     Layout.preferredHeight: Layout.minimumHeight
     Layout.maximumHeight: Layout.minimumHeight
 
@@ -37,6 +42,7 @@ Item {
     Connections {
         target: panel.hub
         function onExpandedChanged() {
+            console.debug(motionLog, "quick expanded", panel.hub.expanded)
             if (!panel.hub.expanded) {
                 panel.page = "";
             }
