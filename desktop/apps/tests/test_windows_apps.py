@@ -670,6 +670,20 @@ class TestInside(unittest.TestCase):
                          [["/ShouldUseExplorerSortOrder=false"], ["-install", "-silent"], [], ["--silent"]])
         self.assertTrue(all(folder.replace("/", "\\") in command[-1] for command in got[1::2]))
 
+    def test_quiet_msi_is_a_single_attempt(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(inside, "LOG", pathlib.Path(folder) / "log"):
+            path = str(pathlib.Path(folder) / "A setup[64].msi")
+            starter = inside.Starter.__new__(inside.Starter)
+            starter.attempt, starter.say, starter.quiet = mock.Mock(return_value=""), mock.Mock(), []
+            starter.start({"path": path, "quiet_msi": True, "installer": True})
+            self.assertEqual(starter.attempt.call_count, 1)
+            self.assertEqual(starter.attempt.call_args.args[0], ["wine", "msiexec", "/i", path, "/qn", "REBOOT=ReallySuppress"])
+            self.assertEqual(len(starter.quiet), 1)
+            starter.say.assert_not_called()
+            starter.attempt.return_value = "worked"
+            starter.start({"path": path})
+            self.assertEqual(starter.attempt.call_args.args[0], ["wine", "msiexec", "/i", path])
+
     def test_temporary_installer_is_still_running(self):
         with subprocess.Popen([r"C:\Temp\is-123.TMP", "10"], executable="/bin/sleep") as child:
             try:

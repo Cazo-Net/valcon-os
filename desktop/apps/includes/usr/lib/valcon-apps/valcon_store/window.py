@@ -21,7 +21,7 @@ from valcon_windows import apps as for_windows
 from valcon_windows import look as windows_file
 from valcon_windows import support
 
-from . import catalog, devices, finding, hub, look, pictures, ratings, trouble, windows
+from . import catalog, devices, finding, hub, identity, look, pictures, ratings, trouble, windows
 from .debian import KEEP
 
 HERE = Path(__file__).parent
@@ -294,12 +294,13 @@ class Window(hub.Hub, QMainWindow):
         if not support.ready():
             return []
 
-        def one(key, name, summary, icon, about=""):
-            return {"key": f"windows:{key}", "name": name, "summary": summary, "about": about, "icon": icon, "launch": "", "kind": "desktop-application",
+        def one(key, name, summary, icon, about="", usable=True):
+            return {"usable": usable, "key": f"windows:{key}", "name": name, "summary": summary, "about": about, "icon": icon, "launch": "", "kind": "desktop-application",
                     "categories": "", "shots": "", "offers": [{"source": "windows", "ref": key, "maker": "", "license": "", "free": None, "verified": None,
                                                               "homepage": "", "version": ""}]}
         return [*(one(app.key, app.name, "A program for Windows" if app.known.get("programs") or app.known.get("alone") else "Its installer added no program",
-                      str(app.icon(app.first)) if app.icon(app.first).exists() else "") for app in for_windows.apps()),
+                      str(app.icon(app.first)) if app.icon(app.first).exists() else "", usable=bool(app.known.get("programs") or app.known.get("alone")))
+                 for app in for_windows.apps()),
                 one("support", "Windows support", "Runs programs for Windows", WINDOWS_ICON, "Removing it also removes your programs for Windows with their settings. "
                     "Your folder “Windows” stays.")]
 
@@ -646,6 +647,9 @@ class Window(hub.Hub, QMainWindow):
             else:
                 words, here = ("Run the Windows version", "The Windows version may run here too.") if better else ("Run it", "The program itself may run here.")
                 way(words, "open", *sees, path, main=not better)
+                if facts.get("run") == "msi" and not sees and not part and not app.known.get("worked"):
+                    way("Install quietly", "open", "--quiet-msi", path)
+                    says.append("Quiet installation uses the package defaults without setup questions. Only use it for a trusted MSI.")
                 if not sees and for_windows.may_show_folder(path):
                     way("Run it with its folder", "open", "--with-folder", path)
                 says.append(here + needs)
@@ -740,8 +744,79 @@ class Window(hub.Hub, QMainWindow):
         QProcess.startDetached(*self.apart(*LINUX, *words))
         self.notice.say(f"Opening {ui.plain(name, 40)}", "The first time takes a little longer." if words[0] == "open" else "")
 
+    def existing_copy(self, source, ref, labels, keys=()):
+        """Find an installed edition. The catalog also knows aliases and translated names."""
+        self.read_installed()
+
+        def other(kind, value):
+            # Local .deb and Debian are the same package manager. An upgrade
+            # of an installed package must not be mistaken for a second copy.
+            return not (kind == source and value == ref or kind in ("package", "debian") and source in ("package", "debian") and value == ref)
+
+        for app in self.windows:
+            offer = app["offers"][0]
+            kind, value = offer["source"], offer["ref"]
+            if kind == "windows" and (value == "support" or not app.get("usable", True)):
+                continue
+            if other(kind, value) and identity.matches(labels, keys, app["name"], app["key"]):
+                return app, offer
+        for key, title, kind, value in self.catalog.rows("SELECT key, name, source, ref FROM app JOIN offer ON app.id = offer.app WHERE kind = 'desktop-application'"):
+            if (kind, value) not in self.installed or not other(kind, value):
+                continue
+            if identity.matches(labels, keys, title, key):
+                app = self.catalog.by_ref(kind, value)
+                offer = next(dict(o) for o in self.catalog.offers(app["key"]) if (o["source"], o["ref"]) == (kind, value))
+                return app, offer
+        return None
+
+    def check_copy(self, source, ref, labels, keys=(), review=None):
+        for job in (self.job, *self.queue):
+            if not job or job.kind not in ("install", "package"):
+                continue
+            title = job.item.name if job.item else getattr(job, "package_name", "")
+            if identity.matches(labels, keys, title, job.item.key if job.item else ""):
+                self.notice.say(f"{ui.plain(title, 60)} is already being installed", "Wait for setup to finish.")
+                return True
+        for (side, key), start in self.picked.items():
+            if side != "windows" or source == "windows" or not start.get("setup"):
+                continue
+            if identity.installer(start["setup"][-1]) in labels - {""} and (start["waits"] or time.monotonic() - start["when"] < hub.PATIENCE
+                    or any(n["side"] == side and n["key"] == key for n in hub.progress.running())):
+                self.notice.say("Windows setup is already running", "Check its progress in the Hub before installing another version.")
+                return True
+        match = self.existing_copy(source, ref, labels, keys)
+        if not match:
+            return False
+        app, offer = match
+        # Pin the installed source even when the user has selected another
+        # source in About. Open and Remove must both refer to the same copy.
+        item = self.items([dict(app, offers=[offer])])[0]
+        item.review_after_removal = review
+        edition = "Windows" if offer["source"] == "windows" else "Linux"
+        note = f"A matching {edition} version is already here. Check the app in Manage before switching. Back up your settings before removal. " \
+               "Removing an app can delete its data. Your downloaded file stays where it is."
+        actions = [look.Pill("Manage", lambda: self.open_app(item))]
+        if self.opens(item, offer):
+            actions.insert(0, look.Pill("Open existing", lambda: self.launch(item, offer), main=True))
+        self.show_found([], note, *actions, title=f"{item.name} is already installed")
+        return True
+
+    def file_copy(self, side, key, words):
+        if not words or words[0] != "open" or "--update" in words:
+            return False
+        path = words[-1]
+        kind, apps = self.native(path)
+        labels = {identity.installer(path)}
+        if side == "windows":
+            labels.add(identity.installer(windows.product(path)))
+        return self.check_copy("windows" if side == "windows" else "file", key, labels,
+                               {a["key"] for a in apps} if kind == "same" else (), lambda: self.open_installer(path))
+
     def install_package(self, path, name, key):
         if any(j and j.kind == "package" for j in (self.job, *self.queue)):
+            return
+        native = self.catalog.by_ref("debian", name)
+        if self.check_copy("package", name, {identity.name(name), identity.name(native["name"]) if native else ""}, {native["key"]} if native else (), lambda: self.open_installer(path)):
             return
         name = ui.plain(name, 40)
 
@@ -759,7 +834,9 @@ class Window(hub.Hub, QMainWindow):
                                 self.again(lambda: self.install_package(path, name, key)), stay=True)
             else:
                 self.notice.leave()
-        self.start(Job([*PACKAGE, path, key], "package", then=done))
+        job = Job([*PACKAGE, path, key], "package", then=done)
+        job.package_name = name
+        self.start(job)
         self.notice.say(f"Installing {name}", "It asks for your password.", stay=True)
 
     @staticmethod
@@ -958,6 +1035,9 @@ class Window(hub.Hub, QMainWindow):
             self.launch(item, o)
 
     def install(self, item, o):
+        if item.app["kind"] == "desktop-application" and self.check_copy(
+                o["source"], o["ref"], {identity.name(item.app["name"])}, {item.key}, lambda: self.open_app(item)):
+            return
         argv = [*ROOT, "install", o["ref"]] if o["source"] == "debian" else [*WORKER, "install", o["ref"]]
         self.start(Job(argv, "install", item, o, self.changed))
 
@@ -1221,9 +1301,14 @@ class Window(hub.Hub, QMainWindow):
                 self.devices("forbid" if job.kind == "remove" else "allow", job.item, job.offer)
                 return
             if job.kind == "remove":
-                if job.offer["source"] in ("windows", "file", "package") and self.place() == "app" and self.item.key == job.item.key:
-                    self.back()   # only its file can bring it back
-                self.notice.say(f"{name} is removed")
+                if review := getattr(job.item, "review_after_removal", None):
+                    if self.place() == "app" and self.item is job.item:
+                        self.show_tab("Hub")
+                    self.notice.say(f"{name} is removed", "Review the replacement before installing it.", "Review", self.again(review), stay=True)
+                else:
+                    if job.offer["source"] in ("windows", "file", "package") and self.place() == "app" and self.item.key == job.item.key:
+                        self.back()   # only its file can bring it back
+                    self.notice.say(f"{name} is removed")
             else:
                 opens = self.opens(job.item, job.offer)
                 self.notice.say(f"{name} is up to date" if job.kind == "update" else f"{name} is ready until you shut down" if LIVE.exists() else f"{name} is ready",
