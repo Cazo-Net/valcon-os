@@ -20,6 +20,31 @@ GAMES = re.compile(r"(unityplayer|gameassembly|rgss\w+|love|fna|monogame\.framew
 LARGE = 50   # MB of a game that is worth fetching Proton for, which has twelve times as many
 
 
+# Only well-known Windows runtime libraries can justify changing engines.
+# A missing DLL from the app itself does not justify a large runtime download.
+VC_RUNTIME = re.compile(
+    r"(?:msvcr(?:70|71|80|90|100|110|120)|msvcp(?:70|71|80|90|100|110|120|140(?:_[12]|_atomic_wait|_codecvt_ids)?)|"
+    r"vcruntime140(?:_1|_threads)?|concrt140|vccorlib140|ucrtbase|"
+    r"api-ms-win-crt-(?:conio|convert|environment|filesystem|heap|locale|math|multibyte|private|process|runtime|stdio|string|time|utility)-l1-1-0)\.dll",
+    re.ASCII | re.IGNORECASE)
+GRAPHICS_RUNTIME = re.compile(
+    r"(?:d3d(?:8|9|10(?:_1|core)?|11|12(?:core)?)|dxgi|ddraw|opengl32|vulkan-1|"
+    r"d3dcompiler_(?:3[3-9]|4[0-7])|d3dx9_(?:2[4-9]|3[0-9]|4[0-3])|d3dx10_(?:3[3-9]|4[0-3])|d3dx11_4[23]|"
+    r"xinput1_[1-4]|xinput9_1_0|xaudio2_[0-9]|x3daudio1_[0-7])\.dll",
+    re.ASCII | re.IGNORECASE)
+
+
+def runtime_dependency(name):
+    """Classify an exact DLL basename, never a path, URL, or app-supplied command."""
+    if not isinstance(name, str):
+        return ""
+    if VC_RUNTIME.fullmatch(name):
+        return "Visual C++"
+    if GRAPHICS_RUNTIME.fullmatch(name):
+        return "graphics and game runtime"
+    return ""
+
+
 def read(path, size):
     """The first bytes of a usual file. A pipe or a device would make the store wait forever."""
     fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
