@@ -1136,6 +1136,55 @@ class TestWindow(unittest.TestCase):
             self.until(lambda: not self.rows())
             self.assertEqual(window.for_linux.App(old.key).known, {"name": "Tool", "worked": True})
 
+    def test_quiet_setup_requires_an_explicit_choice(self):
+        path = self.program("Hub/Example.msi", window.windows_file.MSI + bytes(128))
+        with self.hub([]), mock.patch.object(window.support, "ready", READY), mock.patch.object(self.w, "hub_run") as run:
+            self.w.open_installer(path)
+            run.assert_not_called()
+            self.pill("Install quietly").click()
+            self.assertEqual(run.call_args.args[-1], ("open", "--key", window.windows_file.key(path), "--quiet-msi", path))
+
+    def test_linux_copy_intercepts_windows_installer(self):
+        path = self.program("Hub/ChatSetup64.exe")
+        key = window.windows_file.key(path)
+        self.w.installed = {("flathub", "app/a.Chat/x86_64/stable")}
+        with self.hub([]), mock.patch.object(self.w, "hub_launch") as launch:
+            self.w.hub_run("windows", key, "Chat", ["open", "--key", key, path])
+            launch.assert_not_called()
+            self.assertIn("Linux version", self.page.words)
+            self.pill("Open existing").click()
+            self.assertEqual(self.launched, ["app/a.Chat/x86_64/stable"])
+            self.pill("Manage").click()
+            self.assertEqual(self.w.chosen(self.w.item)["source"], "flathub")
+            self.assertFalse(self.w.sure)
+            self.assertEqual(self.log(), [])
+
+    def test_windows_copy_intercepts_package_and_store(self):
+        key = "b" * 24
+        self.known("windows", key, name="Chat", worked=True, programs=[{"name": "Chat", "path": "Chat.lnk"}])
+        with mock.patch.object(window.support, "ready", READY):
+            self.w.windows = self.w.for_windows()
+        self.w.installed = {("windows", key)}
+        with mock.patch.object(self.w, "start") as start:
+            self.w.install_package("/tmp/chat.deb", "chat", "a" * 24)
+            self.assertIn("Windows version", self.page.words)
+            self.pill("Open existing").click()
+            self.assertEqual(self.launched, [key])
+            self.pill("Manage").click()
+            with mock.patch.object(self.w, "open_installer") as review:
+                removed = window.Job([], "remove", self.w.item, self.w.item.offers[0])
+                removed.answer = {"done": True}
+                with mock.patch.object(self.w, "look_for_updates"):
+                    self.w.changed(removed)
+                review.assert_not_called()
+                self.w.notice.pill.click()
+                review.assert_called_once_with("/tmp/chat.deb")
+            item = self.w.items(self.w.catalog.by_keys(["chat"]))[0]
+            self.w.install(item, item.offers[0])
+            self.assertIn("Windows version", self.page.words)
+            self.assertIsNone(self.w.existing_copy("package", "chat-canary", {"chatcanary"}))
+            start.assert_not_called()
+
     def test_stalled_setup_switches_only_after_stop_and_consent(self):
         path = self.program("Hub/Downloads/ZonaSetup64[WMgsQ].exe")
         key, started = window.windows_file.key(path), []

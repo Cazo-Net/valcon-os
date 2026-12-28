@@ -2,6 +2,7 @@
 """Programs for Windows. Matjon and the Start menu call this; each program runs apart from your files.
 
     valcon-windows open [--with-folder] FILE    run a program or an installer, which sees what lies beside it if you say so
+    valcon-windows open --key KEY --quiet-msi FILE    install a trusted MSI once with its defaults
     valcon-windows open --from FOLDER FILE      the same, and it sees all of this folder, in which it lies somewhere
     valcon-windows open --update APP ...        the same with an installer that updates an app
     valcon-windows open --key KEY ...           the same, but only if it is still the file that the store showed
@@ -75,6 +76,8 @@ def main(words):
             return short(lambda: apps.stop(key), "{} was stopped.")
         case ["forget", key]:
             return short(lambda: apps.forget(key), "{} is forgotten.")
+        case ["open", "--quiet-msi", path] if set(said) == {"--key"} and said["--key"]:
+            job = lambda: apps.open_file(path, key=said["--key"], quiet_msi=True)
         case ["open", path]:
             job = lambda: apps.open_file(path, said.get("--from"), said.get("--update"), said.get("--key", ""), said.get("--with"))
         case ["start", key, number] if number.isdigit():

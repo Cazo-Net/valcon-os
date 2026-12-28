@@ -274,7 +274,7 @@ class Hub:
             return None
         if note["time"] < start["wall"] - 2 or time.time() - note["time"] < SLOW_SETUP:
             return None
-        return start.get("setup")
+        return start.get("setup") if len(start.get("setup", ())) == 4 else None
 
     def hub_now(self):
         """What is starting or running: (side, key, name, sentence, part), the oldest first. Several starts of one app are one line."""
@@ -519,9 +519,11 @@ class Hub:
 
     def hub_run(self, side, key, name, words):
         """Start what was picked, and show it in the hub. A program for Windows waits until the store has fetched what runs it."""
+        if self.file_copy(side, key, words):
+            return
         waits = side == "windows" and not support.ready()
         self.picked[side, key] = {"name": ui.plain(name, 60), "when": time.monotonic(), "wall": time.time(), "seen": False, "waits": list(words) if waits else None}
-        if side == "windows" and len(words) == 4 and list(words[:3]) == ["open", "--key", key]:
+        if side == "windows" and len(words) in (4, 5) and list(words[:3]) == ["open", "--key", key] and (len(words) == 4 or words[3] == "--quiet-msi"):
             self.picked[side, key]["setup"] = tuple(words)
         self.hub_front()
         if waits:

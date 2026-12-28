@@ -382,7 +382,7 @@ def finish_telling():
             message.wait(max(0, end - time.monotonic()))
 
 
-def open_file(path, folder=None, into=None, key="", choice=None):
+def open_file(path, folder=None, into=None, key="", choice=None, quiet_msi=False):
     """Run the program in this file. It sees all that lies in folder, which is its own one or one above that. into is the key of an app that it updates.
     choice is one of CHOICES, if the user said what runs it.
     key: only if it is still the file that the user was shown."""
@@ -399,6 +399,8 @@ def open_file(path, folder=None, into=None, key="", choice=None):
     app, key, product = App(into) if into else of_file(path), look.key(path), look.product(path)
     if shown and shown != key:
         raise Problem("The file has changed. Open it again.")
+    if quiet_msi and (not shown or facts.get("run") != "msi" or into or folder or app.known.get("worked")):
+        raise Problem("Quiet setup is only available for a new MSI. Open the file again.")
     if into and not app.known.get("programs"):
         raise Problem("The app to update is not here any more.")
     folder, before = folder and pathlib.Path(folder).resolve(), pathlib.Path(app.known.get("folder") or "/nowhere")
@@ -415,7 +417,7 @@ def open_file(path, folder=None, into=None, key="", choice=None):
     if not app.known.get("way"):   # an installer is a program like others, also that of a game
         app.known["game"] = look.game(path, [folder] if folder else ()) if alone else 0
     return run(app, {"path": f"{seal.FOLDER}/{path.relative_to(folder)}" if folder else f"{seal.FILE}/{path.name}", **app.order(product, app.known),
-                     "installer": not alone, "console": facts.get("console"), "icon": alone and not app.icon(0).exists()},
+                     "quiet_msi": quiet_msi, "installer": not alone, "console": facts.get("console"), "icon": alone and not app.icon(0).exists()},
                {"name": app.known.get("name") or name_for(app, path), "product": product, "files": files, "alone": alone, "choice": app.known.get("choice", "")},
                path, folder or None)
 
@@ -525,7 +527,9 @@ def run(app, order, facts=None, file=None, folder=None):
             base, this = layer(app, order, lock)
             app.make(base)
             order = look_after(app, this, base, file, folder)
-            if app.trouble and not order and not stopped(app):
+            if app.trouble and this.get("quiet_msi") and not order and not stopped(app):
+                gave_up(app, "Quiet setup did not finish", "Open the MSI again and choose Run it to see the setup questions.")
+            elif app.trouble and not order and not stopped(app):
                 if app.proton:
                     tell(f"Trying {app.name} with Wine", "It did not run with Proton.")
                     order, app.both = this | {"way": None, "tries": None}, True
