@@ -421,6 +421,17 @@ class TestApps(Base):
             apps.run(app, order)
         copy.assert_not_called()   # no large copy on ordinary starts
 
+    def test_file_run_with_a_different_engine_invalidates_the_prefix_record(self):
+        app = self.app(runtime_base="old-wine", alone=True)
+        app.home.mkdir()
+        base = HOME / "new-proton"
+        base.mkdir()
+        order = {"path": "/open/App.exe", "way": "Proton"}
+        with mock.patch.object(apps, "ask", return_value=None), mock.patch.object(apps, "layer", return_value=(base, order)), \
+                mock.patch.object(apps, "look_after", return_value=None):
+            apps.run(app, order, file=self.file("App.exe"))
+        self.assertEqual(app.known["runtime_base"], "")
+
     def test_engine_recovery_can_resume_an_interrupted_rollback(self):
         app = self.app()
         app.home.mkdir()
