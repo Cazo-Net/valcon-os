@@ -86,6 +86,10 @@ if "onlyproton" in name:
     (home / "Files/proton").write_text(" ".join(os.environ.get(n, "-") for n in ("WINEARCH", "WINEDLLPATH")) + " " + os.readlink(drive / "users/steamuser"))
 if "onlywine" in name and os.path.isdir("/wine/lib/wine/i386-unix"):
     (home / "Files/tries").open("a").write("x"); sys.exit(1)
+if "needsvc" in name and not os.path.isdir("/wine/lib/wine/i386-unix"):
+    print("0024:err:module:import_dll Library VCRUNTIME140_1.dll (which is needed by L'x.exe') not found", file=sys.stderr); sys.exit(53)
+if "needsdx" in name and os.path.isdir("/wine/lib/wine/i386-unix"):
+    print("0024:err:module:import_dll Library d3dcompiler_47.dll (which is needed by L'x.exe') not found", file=sys.stderr); sys.exit(53)
 if "lonely" in name:
     print("0024:err:module:import_dll Library help.dll (which is needed by L\"Z:\\\\x.exe\") not found", file=sys.stderr); sys.exit(53)
 if "made for" in name and not os.path.exists("/dotnet/x64/host/fxr/" + ("8.0.34" if " 8" in name else "10.0.16")):
@@ -244,6 +248,15 @@ class Base(unittest.TestCase):
 
 
 class TestLook(Base):
+    def test_shared_runtime_dependencies_are_exact_names(self):
+        for name in ("VCRUNTIME140_1.DLL", "msvcp140_atomic_wait.dll", "msvcr120.dll", "api-ms-win-crt-runtime-l1-1-0.dll"):
+            self.assertEqual(look.runtime_dependency(name), "Visual C++")
+        for name in ("d3d12core.dll", "d3dcompiler_47.dll", "d3dx9_43.dll", "vulkan-1.dll", "xinput1_3.dll"):
+            self.assertEqual(look.runtime_dependency(name), "graphics and game runtime")
+        for name in ("help.dll", "UnityPlayer.dll", "vcruntime140.exe", "https://example.com/vcruntime140.dll",
+                     "../vcruntime140.dll", "vcruntime140.dll ", "vcruntime140.dll\n", None, 9):
+            self.assertEqual(look.runtime_dependency(name), "")
+
     def test_kinds(self):
         self.assertEqual(look.look(self.file("a.exe")), {"run": "exe", "bits": 32, "console": False})
         self.assertEqual(look.look(self.file("b.exe", machine=0x8664, subsystem=3)), {"run": "exe", "bits": 64, "console": True})
@@ -686,6 +699,29 @@ class TestApps(Base):
         subprocess.run([sys.executable, "-c", code], env={**os.environ, "PATH": f"{bin}:{os.environ['PATH']}"}, stderr=subprocess.DEVNULL, check=True)
         self.assertEqual((HOME / "told").read_text(), "&lt;i&gt;\n")
 
+    def test_missing_shared_dependency_uses_bounded_other_engine(self):
+        app = self.app(worked=False)
+        failure = {"event": "failed", "program": None, "tried": ["Windows 10"], "missing": ["VCRUNTIME140_1.dll"]}
+        apps.heard(app, failure, None, None)
+        self.assertIn("Visual C++", app.trouble[1])
+        self.assertIsNone(progress.failure(app.known))
+        app.both = True
+        apps.heard(app, failure, None, None)
+        self.assertIn("VCRUNTIME140_1.dll", progress.failure(app.known)["text"])
+        self.assertIn("not with Proton either", progress.failure(app.known)["text"])
+
+    def test_missing_dll_does_not_override_choice_or_retry_another_open_program(self):
+        for choice, orders, name in (("Wine", 1, "d3dcompiler_47.dll"), ("", 2, "d3dcompiler_47.dll"), ("", 1, "help.dll"),
+                                     ("", 1, "../vcruntime140.dll")):
+            with self.subTest(choice=choice, orders=orders, name=name):
+                app = apps.App("a" * 24)
+                app.place.mkdir(parents=True, exist_ok=True)
+                app.save(choice=choice, worked=False)
+                app.orders = orders
+                apps.heard(app, {"event": "failed", "program": None, "tried": [], "missing": [name]}, None, None)
+                self.assertIsNone(app.trouble)
+                self.assertIn(name, progress.failure(app.known)["text"])
+
     def test_words_from_inside_are_not_believed(self):
         app = self.app(programs=[{"name": "Good App", "path": "a.lnk"}])
         for word in ({"event": "worked", "way": "rm", "program": 0}, {"event": "worked", "way": "Windows 7", "program": 99}, {"event": "programs", "programs": "x"},
@@ -697,6 +733,55 @@ class TestApps(Base):
 
 
 class TestInside(unittest.TestCase):
+    def test_concurrent_launch_diagnostics_are_separate(self):
+        from concurrent.futures import ThreadPoolExecutor
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(inside, "HOME", pathlib.Path(folder)), \
+                mock.patch.object(inside, "LOG", pathlib.Path(folder) / "last.log"):
+            both = threading.Barrier(2)
+            starter = inside.Starter.__new__(inside.Starter)
+            request = "https://aka.ms/dotnet-core-applaunch?framework=Microsoft.NETCore.App&framework_version=8.0.0&arch=x64"
+            def launch(text, crashed):
+                with inside.launch_log():
+                    inside.current_log().write_text(text)
+                    starter.crashed = crashed
+                    both.wait(5)
+                    answer = (starter.lacks_net(), starter.crashed, inside.log_end())
+                    both.wait(5)
+                    return answer
+            with ThreadPoolExecutor(2) as pool:
+                one = pool.submit(launch, request, True)
+                two = pool.submit(launch, "other program", False)
+                self.assertEqual(one.result(5), (("x64", 8, ".NET"), True, request))
+                self.assertEqual(two.result(5), (None, False, "other program"))
+            self.assertEqual(list(pathlib.Path(folder).glob(".valcon-launch-*.log")), [])
+            self.assertIn(inside.LOG.read_text(), (request, "other program"))
+            stale = pathlib.Path(folder) / ".valcon-launch-interrupted.log"
+            stale.touch()
+            inside.clear_launch_logs()
+            self.assertFalse(stale.exists())
+            self.assertTrue(inside.LOG.exists())
+
+    def test_shared_dependency_stops_repeating_windows_profiles(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(inside, "LOG", pathlib.Path(folder) / "log"), mock.patch.object(inside, "wine"):
+            starter = inside.Starter.__new__(inside.Starter)
+            starter.say, starter.quiet = mock.Mock(), []
+            def missing(command, more, *rest):
+                inside.current_log().write_text("Library vcruntime140.dll (which is needed by app.exe) not found\nLibrary app.dll (which is needed by second.exe) not found")
+                return ""
+            starter.attempt = mock.Mock(side_effect=missing)
+            starter.start({"path": str(pathlib.Path(folder) / "app.exe")})
+            starter.attempt.assert_called_once()
+            starter.say.assert_called_once_with(event="failed", program=None, tried=["Windows 10"], missing=["vcruntime140.dll"])
+
+    def test_slow_dependency_failure_is_not_success(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.multiple(inside, LOG=pathlib.Path(folder) / "log", EARLY=.01, running=set):
+            starter = inside.Starter.__new__(inside.Starter)
+            starter.windows, starter.drawn_by_the_processor = dict, lambda: False
+            inside.LOG.touch()
+            for installer in (True, False):
+                command = ["sh", "-c", "sleep .1; echo 'Library d3dcompiler_47.dll (which is needed by app.exe) not found'; exit 1"]
+                self.assertEqual(starter.attempt(command, {}, folder, lambda: None, installer=installer), "")
+
     def test_wineboot_error_is_not_a_prepared_prefix(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(inside, "HOME", pathlib.Path(folder)):
             stamp = inside.HOME / ".wine/.update-timestamp"
@@ -839,6 +924,15 @@ class TestInside(unittest.TestCase):
                 self.assertEqual(os.environ["WINEDLLOVERRIDES"], f"a=d;d3d10core,d3d11,d3d12,d3d12core,d3d8,d3d9,dxgi={how};icu,icuin,icuuc=n")
                 self.assertEqual(asked.call_count, 0 if processor else 1)
         self.assertTrue(os.path.isfile(asked.call_args.args[0][-1]))
+
+    def test_protons_graphics_probe_falls_back_on_driver_timeout(self):
+        for failure in (subprocess.TimeoutExpired("vulkan", 8), OSError("unavailable")):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as folder, mock.patch.object(inside, "DRIVE", pathlib.Path(folder)), \
+                    mock.patch.dict(os.environ, {"WINEDLLOVERRIDES": "a=d"}), mock.patch.object(inside.Starter, "drawn_by_the_processor", staticmethod(lambda: False)), \
+                    mock.patch.object(subprocess, "run", side_effect=failure) as probe:
+                inside.for_proton()
+                self.assertEqual(probe.call_args.kwargs["timeout"], 8)
+                self.assertIn("d3d8,d3d9,dxgi=b", os.environ["WINEDLLOVERRIDES"])
 
     def test_what_single_programs_need(self):
         """By the name of the file, or of the entry in the Start menu, and also when another way is tried."""
@@ -1652,6 +1746,21 @@ class TestSeal(Base):
         """The play Wine again, in the form that Proton has."""
         shutil.copytree(support.ready(), base := support.PLACE / f"proton-{support.PROTON_VERSION}")
         (base / "wine/lib/wine/i386-unix").mkdir(parents=True)
+
+    def test_shared_runtime_dependency_can_switch_both_directions(self):
+        self.add_proton()
+        for name, initial, expected in (("needsvc.exe", None, "Proton"), ("needsdx.exe", "Proton", "Windows 10")):
+            with self.subTest(name=name):
+                path = self.file(name, subsystem=3, product=name)
+                app = apps.of_file(path)
+                app.place.mkdir(parents=True, exist_ok=True)
+                if initial:
+                    app.save(way=initial)
+                apps.open_file(path)
+                installed = apps.of_file(path)
+                self.assertEqual(installed.known.get("way"), expected)
+                self.assertEqual(installed.known.get("missing"), "")
+                self.assertIsNone(progress.failure(installed.known))
 
     def test_proton_when_wine_fails(self):
         path = self.file("onlyproton.exe", product="Good Tool 1.0", subsystem=3)

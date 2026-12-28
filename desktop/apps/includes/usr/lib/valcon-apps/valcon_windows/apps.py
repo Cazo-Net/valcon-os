@@ -925,20 +925,27 @@ def heard(app, word, file, folder):
             tell(f"{app.name if app.name in new else new[0]} is ready", "You find it in the Start menu.", str(icon) if icon.exists() else "valcon-store")
     elif word["event"] == "failed":
         name = programs[number]["name"] if mine else app.name
-        missing = clean(word["missing"][0]) if word.get("missing") else ""
+        reported = word.get("missing")
+        raw = reported[0] if isinstance(reported, list) and reported and isinstance(reported[0], str) else ""
+        missing = clean(raw)
         if not mine:
             app.save(missing=missing)
-        if missing:
+        if family := look.runtime_dependency(raw):
+            text = f"It needs {missing} ({family}), which this runtime did not supply."
+            # There is a bounded second engine try for recognized shared
+            # libraries; no arbitrary DLL requests and no change to a user's choice.
+            failed(app, f"{name} did not start", text, both_text=f"{BOTH} {text}")
+        elif missing:
             gave_up(app, f"{name} did not start", f"It needs {missing}, which is not here.{'' if mine else ' Open the file again to see what helps.'}")
         else:
             failed(app, f"{name} did not start", "It also did not run the way older versions of Windows do it. Not every program for Windows runs here.")
 
 
-def failed(app, title, text):
+def failed(app, title, text, both_text=BOTH):
     """Say it now, or let run() try the other one of Wine and Proton first. That takes a new seal, so not while something else of this app is open."""
     if app.both or app.known.get("choice") or app.orders > 1:
         # After both had their try, the words are about both: what was true of one alone would leave the user wondering about the other.
-        gave_up(app, title, BOTH if app.both else text)
+        gave_up(app, title, both_text if app.both else text)
     else:
         app.trouble = title, text
 

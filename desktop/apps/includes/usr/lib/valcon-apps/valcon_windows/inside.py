@@ -19,6 +19,7 @@ import signal
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import unicodedata
@@ -30,6 +31,7 @@ import keyboard
 HOME = pathlib.Path(os.environ["HOME"])
 DRIVE = HOME / ".wine/drive_c"
 LOG = HOME / "last.log"
+ATTEMPT = threading.local()   # a prefix can run more than one installed program at once
 NO_SCREEN = 3
 PREFIX_ERROR = 4
 EARLY = 20   # seconds; an error after that is the program's own business
@@ -40,6 +42,7 @@ WAYS = {"Windows 10": (None, {}), "Windows 7": ("win7", {}), "Windows XP": ("win
 MENUS = ("users/*/AppData/Roaming/Microsoft/Windows/Start Menu", "ProgramData/Microsoft/Windows/Start Menu", "users/*/Desktop")
 HELPERS = re.compile(r"unins|setup|install|redist|dotnet|crash|report|updat|readme|read me|manual|website|web site|license|on the web|release notes|documentation|\bhelp\b|helper|\bfaq\b", re.I)
 SERVICES = {b"services", b"winedevice", b"plugplay", b"svchost", b"explorer", b"rpcss", b"tabtip", b"conhost", b"wineboot", b"spoolsv"}
+MISSING_DLL = re.compile(r"Library (\S+) \(which is needed by [^\n]*not found")
 NO_NET = re.compile(r"aka\.ms/dotnet-core-applaunch\?([\w.&=-]+)")   # the address that a program made with .NET names if it doesn't find it
 NOT_PROGRAMS = {".chm", ".hlp", ".htm", ".html", ".ini", ".log", ".md", ".pdf", ".rtf", ".txt", ".url"}
 # /dotnet is empty until a program needs it. Newer versions also run what was made for older ones. Without .NET's own window about errors, one is noticed here.
@@ -111,12 +114,51 @@ def keep(note, usual, key, name, value, kind="REG_SZ"):
         setting(keyboard.NOTES, f"Valcon {note}", value)
 
 
+def current_log():
+    return getattr(ATTEMPT, "log", LOG)
+
+
+@contextlib.contextmanager
+def launch_log():
+    """Separate stderr and retry state for each simultaneous launch in this prefix.
+
+    Keep the most recently finished launch's log for diagnosis, not every log forever.
+    """
+    with tempfile.NamedTemporaryFile(dir=HOME, prefix=".valcon-launch-", suffix=".log", delete=False) as file:
+        path = pathlib.Path(file.name)
+    ATTEMPT.log = path
+    ATTEMPT.crashed = False
+    try:
+        yield
+    finally:
+        del ATTEMPT.log
+        ATTEMPT.crashed = False
+        with contextlib.suppress(OSError):
+            path.replace(LOG)
+        with contextlib.suppress(OSError):
+            path.unlink(missing_ok=True)
+
+
+def clear_launch_logs():
+    """The caller holds the prefix's launch lock. Reap logs from interrupted sessions before starting workers."""
+    for path in HOME.glob(".valcon-launch-*.log"):
+        with contextlib.suppress(OSError):
+            path.unlink()
+
+
 def log_end(since=0):
-    """The last words of the program, from a place in its log on. Some write hundreds of MB."""
-    with LOG.open("rb") as log:
-        size = LOG.stat().st_size
-        log.seek(max(since if since <= size else 0, size - 100000))   # the log is emptied when it grows too large
+    """The last words of this launch, from a place in its log on. Some write hundreds of MB."""
+    path = current_log()
+    with path.open("rb") as log:
+        size = path.stat().st_size
+        log.seek(max(since if since <= size else 0, size - 100000))
         return log.read().decode("utf-8", "replace")
+
+
+def missing_runtime(text):
+    """Prefer the actual missing shared runtime to cascading app DLL errors."""
+    from valcon_windows import look
+    return next((name for name in MISSING_DLL.findall(text) if look.runtime_dependency(name)), "")
 
 
 def proton():
@@ -127,8 +169,15 @@ def for_proton():
     """An app can change between Proton and Wine. So both use the same folder for the user."""
     os.environ.update(PROTON)
     # Wine's own way to 3D takes its place on a graphics card that is too old for it. Without any card the processor draws, which can do both.
-    fits = Starter.drawn_by_the_processor() or not subprocess.run([sys.executable, "-I", f"{HERE}/vulkan.py"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                                                  stderr=subprocess.DEVNULL).returncode
+    fits = Starter.drawn_by_the_processor()
+    if not fits:
+        # A broken Vulkan driver must not hold the whole sealed launch open.
+        # Use Wine's builtin graphics path when the capability check fails.
+        try:
+            fits = not subprocess.run([sys.executable, "-I", f"{HERE}/vulkan.py"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                      stderr=subprocess.DEVNULL, timeout=8).returncode
+        except (OSError, subprocess.SubprocessError):
+            fits = False
     os.environ["WINEDLLOVERRIDES"] += f";{','.join(sorted({file.stem for file in PROTONS_3D}))}={'n,b' if fits else 'b'}"
     # Proton's icu.dll, icuuc.dll and icuin.dll only pass on to files/lib/wine/icu, which support.PROTON_LEAVES does not unpack. .NET 5 and
     # newer finds them, can't use them and ends at once ("Cannot get symbol u_charsToUChars from libicuuc"). Without them it asks Windows
@@ -341,7 +390,13 @@ class Screen:
 
 
 class Starter:
-    crashed = False
+    @property
+    def crashed(self):
+        return getattr(ATTEMPT, "crashed", False)
+
+    @crashed.setter
+    def crashed(self, value):
+        ATTEMPT.crashed = value
 
     def __init__(self):
         self.screen, self.lock, self.told, self.known = Screen(), threading.Lock(), threading.Lock(), None
@@ -407,10 +462,11 @@ class Starter:
         self.crashed says whether it crashed without ever showing a window. The screen also shows the windows of other apps, which say nothing about this one."""
         before, others, began, seen, asked = self.windows(), running(), time.monotonic(), False, False
         again, before = any(runs_here(*of) for of in before.values()), set(before)
-        since, ended, self.crashed = LOG.stat().st_size, None, False
+        logfile = current_log()
+        since, ended, self.crashed = logfile.stat().st_size, None, False
         if self.drawn_by_the_processor():
             environment = {"QTWEBENGINE_CHROMIUM_FLAGS": "--disable-gpu", **environment}
-        with LOG.open("ab") as log:
+        with logfile.open("ab") as log:
             program = subprocess.Popen(command, cwd=folder, env={**os.environ, **NET_WAY, **environment}, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
             # Many programs only start another one and end.
             while program.poll() is None or not seen and running() - others:
@@ -423,8 +479,9 @@ class Starter:
                 if seen and not asked and (lacks := self.lacks_net()):   # an installer often opens its program at the end
                     asked = True
                     self.get_net(lacks, late=True)
-                if LOG.stat().st_size > 50 << 20:
-                    os.truncate(LOG, 0)
+                if logfile.stat().st_size > 50 << 20:
+                    os.truncate(logfile, 0)
+                    since = 0
                 if not seen and ended is None and program.poll() is not None:
                     ended = time.monotonic()
                 if not seen and ended and time.monotonic() - ended > LEFT:
@@ -438,14 +495,16 @@ class Starter:
         lasted = time.monotonic() - began
         if again and not seen:   # with a window open, a second start only tells the first one
             self.to_front()
-        # A bootstrapper can spend minutes downloading and then exit without
-        # showing anything. Check the final program scan before claiming success
-        # or trying Proton. Never rerun a slow installer just because it was quiet.
-        if installer and not console and not (seen or again) and lasted > EARLY:
-            # A failed bootstrapper may only report a missing runtime after
-            # unpacking. Let the bounded .NET repair loop handle this attempt.
-            if program.returncode and NO_NET.search(log_end(since)):
+        # A bootstrapper may spend minutes unpacking before a runtime fails.
+        # A known dependency error with a nonzero exit and no window is not
+        # a successful start, regardless of how long it ran.
+        if not (seen or again) and program.returncode:
+            text = log_end(since)
+            if NO_NET.search(text) or missing_runtime(text):
                 return ""
+        # Never rerun a slow installer solely because it had no window.
+        # Its final program scan decides whether anything was installed.
+        if installer and not console and not (seen or again) and lasted > EARLY:
             return "quiet"
         if seen or again or lasted > LATE:
             return "worked"
@@ -456,6 +515,7 @@ class Starter:
 
     def start(self, order):
         """Try the ways to run a program, the one that worked last time first, or only as many as the order says."""
+        self.crashed = False
         path, known = str(order["path"]), order.get("way")
         if not path.startswith("/"):
             path = str(DRIVE / path)
@@ -468,7 +528,7 @@ class Starter:
         if kind == "msi" and order.get("quiet_msi"):
             # One explicit attempt. A silent installer can add its shortcuts
             # after msiexec exits. Let the final scan decide before reporting.
-            LOG.write_bytes(b"")
+            current_log().write_bytes(b"")
             self.attempt([*command, "/qn", "REBOOT=ReallySuppress"], {}, os.path.dirname(path), lambda: None, installer=True)
             self.quiet.append({"program": order.get("program"), "way": ways[0]})
             return
@@ -484,8 +544,10 @@ class Starter:
             command += of(WORDS) or []
             if kind == "exe" and squirrel(path):   # the moving picture that they show crashes with some, and leaves half a program behind
                 command.append("--silent")
-        LOG.write_bytes(b"")
+        current_log().write_bytes(b"")
+        tried = []
         for way in ways:
+            tried.append(way)
             version, more = WAYS[way][0], {**alone, **WAYS[way][1]}
             if more and proton():
                 more = {**more, "WINEDLLOVERRIDES": os.environ["WINEDLLOVERRIDES"].replace("=n,b", "=b")}
@@ -501,14 +563,17 @@ class Starter:
                     noted.append(way)
                     self.say(event="worked", program=order.get("program"), way=way, icon=icon(pathlib.Path(path)) if order.get("icon") and kind == "exe" else "")
             rest = os.path.dirname(path), worked, order.get("console"), order.get("installer", False)
+            # Only this attempt's output is evidence for its next decision.
+            current_log().write_bytes(b"")
             ended = self.attempt(command, more, *rest)
-            if ended != "worked" and self.crashed:
+            if ended != "worked" and self.crashed and not missing_runtime(log_end()) and not self.lacks_net():
                 # Many installers (electron-builder's until 2026) read past the end of their memory, which goes well or not by the size of the environment.
+                current_log().write_bytes(b"")
                 ended = self.attempt(command, {**more, "VALCON_ROOM": "x" * 1000}, *rest)
             for _ in range(2):   # it may name another version once there is one
                 if ended or not (lacks := self.lacks_net()) or not self.get_net(lacks):
                     break
-                LOG.write_bytes(b"")
+                current_log().write_bytes(b"")
                 ended = self.attempt(command, more, *rest)
             if ended == "worked":
                 worked()
@@ -516,12 +581,17 @@ class Starter:
                 self.quiet.append({"program": order.get("program"), "way": way})
             if ended:
                 return
-            if self.lacks_net():   # no other way helps
+            if self.lacks_net() or missing_runtime(log_end()):
+                # Changing Windows version cannot install a shared library.
+                # Let the host consider the other verified runtime instead.
                 break
-        missing = re.findall(r"Library (\S+) \(which is needed by [^\n]*not found", log_end())
+        text = log_end()
+        missing = MISSING_DLL.findall(text)
         if lacks := self.lacks_net():
             missing = [f"{lacks[2]} {lacks[1]}"]
-        self.say(event="failed", program=order.get("program"), tried=ways, missing=missing[-1:])
+        elif shared := missing_runtime(text):
+            missing = [shared]
+        self.say(event="failed", program=order.get("program"), tried=tried, missing=missing[-1:])
 
     def programs(self, thorough=False):
         """Say what installers have put into the Start menu, when that changed. thorough: or else the largest programs of the topmost folder."""
@@ -741,6 +811,7 @@ def icon(file):
 
 
 def main(force=False):
+    clear_launch_logs()
     try:
         starter, orders = Starter(), queue.Queue()
     except OSError:
@@ -772,7 +843,8 @@ def main(force=False):
 
             def run(order=order):
                 try:
-                    starter.start(order)
+                    with launch_log():
+                        starter.start(order)
                 except OSError:
                     # A worker exception otherwise disappears when the thread exits.
                     starter.say(event="failed", program=order.get("program"), tried=[], missing=[])
