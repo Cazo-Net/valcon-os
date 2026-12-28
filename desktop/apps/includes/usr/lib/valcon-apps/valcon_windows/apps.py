@@ -589,7 +589,10 @@ def stop(key):
 def look_after(app, order, base, file, folder, fixed=False):
     """Keep the seal open while the app runs, and write down what comes out of it. Returns an order that came when it was closing. fixed: see seal.command()."""
     waiting = []
-    app.steps.say("again" if app.trouble else "starting", way="Proton" if order["way"] == "Proton" else "Wine")
+    step = "again" if app.trouble else "starting"
+    if order.get("installer") and not order.get("console") and not app.both and not app.known.get("choice"):
+        step = "installer"
+    app.steps.say(step, way="Proton" if order["way"] == "Proton" else "Wine")
     app.proton, app.orders, app.trouble = order["way"] == "Proton", 0, None
     changes = app.changes(file, folder) if folder and not on_overlay(app.place) else None
     from valcon_linux.apps import Door   # it needs this module itself

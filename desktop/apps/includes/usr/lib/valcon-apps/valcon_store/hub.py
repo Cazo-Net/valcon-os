@@ -26,6 +26,7 @@ from valcon_windows import support
 
 from . import archive, look, windows
 
+SLOW_SETUP = 45   # seconds before offering another engine after Stop, never an automatic timeout
 PATIENCE = 20     # seconds that a start may take to say its first step
 EAGER = 5         # seconds after a pick in which the hub looks four times a second, so that the first step shows at once
 SOON = .2         # seconds after which the hub says that it is still reading a picked file; nobody notices less
@@ -265,13 +266,26 @@ class Hub:
         except (Problem, OSError, ValueError, KeyError, TypeError, IndexError):
             return icon_of(side)
 
+    def setup_retry(self, side, key, note):
+        """Only retry our own single-file launch, with the original identity check.
+        Never take a path, argument or permission from the progress folder."""
+        start = self.picked.get((side, key))
+        if not start or side != "windows" or note["step"] != "installer" or note["way"] not in ("Wine", "Proton"):
+            return None
+        if note["time"] < start["wall"] - 2 or time.time() - note["time"] < SLOW_SETUP:
+            return None
+        return start.get("setup")
+
     def hub_now(self):
         """What is starting or running: (side, key, name, sentence, part), the oldest first. Several starts of one app are one line."""
         found, rows = {}, []
         for note in progress.running():
             found.setdefault((note["side"], note["key"]), note)
         for (side, key), note in found.items():
-            rows.append((side, key, *progress.words(note), note["part"]))
+            name, text = progress.words(note)
+            if self.setup_retry(side, key, note):
+                text = f"No window yet with {note['way']}. Wait for setup, or stop it to try another engine."
+            rows.append((side, key, name, text, note["part"]))
             if (side, key) in self.picked:
                 self.picked[side, key]["seen"] = True
         fetched = next((job for job in (self.job, *self.queue) if job and job.kind == "windows"), None)
@@ -507,6 +521,8 @@ class Hub:
         """Start what was picked, and show it in the hub. A program for Windows waits until the store has fetched what runs it."""
         waits = side == "windows" and not support.ready()
         self.picked[side, key] = {"name": ui.plain(name, 60), "when": time.monotonic(), "wall": time.time(), "seen": False, "waits": list(words) if waits else None}
+        if side == "windows" and len(words) == 4 and list(words[:3]) == ["open", "--key", key]:
+            self.picked[side, key]["setup"] = tuple(words)
         self.hub_front()
         if waits:
             job = next((job for job in (self.job, *self.queue) if job and job.kind == "windows"), None)
@@ -617,11 +633,27 @@ class Hub:
             self.hub_refresh()
             return
 
+        start = self.picked.get((side, key))
+        notes = [n for n in progress.running() if (n["side"], n["key"]) == (side, key)] if side == "windows" and start else []
+        retry = self.setup_retry(side, key, notes[0]) if len(notes) == 1 else None
+
         def done(code):
+            if self.picked.get((side, key)) is not start:
+                return
             self.picked.pop((side, key), None)
-            if code and any((note["side"], note["key"]) == (side, key) for note in progress.running()):
-                self.notice.say(f"{name or 'It'} does not end", "Try again in a moment.")
             self.hub_refresh()
+            if any((note["side"], note["key"]) == (side, key) for note in progress.running()):
+                self.notice.say(f"{name or 'It'} does not end", "Try again in a moment.")
+            elif retry and not code:
+                other = "Wine" if notes[0]["way"] == "Proton" else "Proton"
+                size = f" This downloads {support.PROTON_MB} MB." if other == "Proton" and not support.ready(proton=True) else ""
+                order = ["open", "--with", other.lower(), *retry[1:]]
+
+                def switch():
+                    if (side, key) not in self.picked and not any((n["side"], n["key"]) == (side, key) for n in progress.running()):
+                        self.hub_run(side, key, start["name"], order)
+                self.notice.say(f"{start['name']} stopped", f"Try {other} and keep it for this app if it works.{size}",
+                                f"Try {other}", self.again(switch), stay=True)
         self.hub_ask(side, ["stop", key], done)
 
     def hub_ask(self, side, words, done):

@@ -670,6 +670,31 @@ class TestInside(unittest.TestCase):
                          [["/ShouldUseExplorerSortOrder=false"], ["-install", "-silent"], [], ["--silent"]])
         self.assertTrue(all(folder.replace("/", "\\") in command[-1] for command in got[1::2]))
 
+    def test_temporary_installer_is_still_running(self):
+        with subprocess.Popen([r"C:\Temp\is-123.TMP", "10"], executable="/bin/sleep") as child:
+            try:
+                self.assertIn(str(child.pid), inside.running())
+            finally:
+                child.terminate()
+
+    def test_slow_missing_runtime_repaired_once(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = pathlib.Path(folder) / "Setup.exe"
+            path.touch()
+            starter = inside.Starter.__new__(inside.Starter)
+            starter.windows, starter.drawn_by_the_processor = dict, lambda: False
+            starter.say, starter.quiet = mock.Mock(), []
+            starter.get_net = mock.Mock(return_value=True)
+            request = "https://aka.ms/dotnet-core-applaunch?framework=Microsoft.NETCore.App&framework_version=8.0.0&arch=x64"
+            real = subprocess.Popen
+            commands = iter([["sh", "-c", f"sleep .1; echo '{request}'; exit 1"], ["sleep", ".1"]])
+            with mock.patch.multiple(inside, LOG=path.parent / "log", EARLY=.01, running=set), mock.patch.object(
+                    subprocess, "Popen", side_effect=lambda argv, **kw: real(next(commands), **kw)):
+                starter.start({"path": path, "installer": True})
+            starter.get_net.assert_called_once_with(("x64", 8, ".NET"))
+            self.assertEqual(len(starter.quiet), 1)
+            starter.say.assert_not_called()
+
     def test_slow_installer_needs_a_window_or_installed_program(self):
         with tempfile.TemporaryDirectory() as folder:
             log = pathlib.Path(folder) / "log"
@@ -1968,7 +1993,7 @@ class TestSeal(Base):
     def test_a_start_says_what_it_does(self):
         said = self.steps()
         apps.open_file(path := self.file("good setup.exe", product="Good Paint 1.0"))
-        self.assertEqual((said, progress.running()), ([("preparing", ""), ("starting", "Wine")], []))
+        self.assertEqual((said, progress.running()), ([("preparing", ""), ("installer", "Wine")], []))
         said.clear()
         apps.start(apps.of_file(path).key, 1)   # its own small Windows is there already
         self.assertEqual((said, progress.running()), ([("starting", "Wine")], []))

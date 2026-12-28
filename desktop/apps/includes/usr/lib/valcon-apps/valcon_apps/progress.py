@@ -24,6 +24,7 @@ STEPS = {
     "unpacking": "Unpacking it. This is needed only once.",
     "preparing": "Preparing Windows for it.",
     "starting": "Starting it{way}.",
+    "installer": "Starting the installer{way}.",
     "asking": "It did not run in Wine. A message asks whether to get Proton, {proton} MB, because this network may have a limited data plan.",
     "again": "It did not run{before}. Trying it{way}.",
     "open": "Open.",
