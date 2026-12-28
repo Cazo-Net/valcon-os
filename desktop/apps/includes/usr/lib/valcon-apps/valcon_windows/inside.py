@@ -259,7 +259,9 @@ def running():
             name = place.read_bytes().partition(b"\0")[0].lower().replace(b"/", b"\\").rpartition(b"\\")[2]
         except OSError:
             continue
-        if b".exe" in name and name.partition(b".exe")[0] not in SERVICES:
+        # Inno Setup can hand off to a temporary executable and exit before
+        # its first window. Keep watching that child just like a regular exe.
+        if name.endswith(b".tmp") or (b".exe" in name and name.partition(b".exe")[0] not in SERVICES):
             found.add(place.parent.name)
     return found
 
@@ -424,6 +426,10 @@ class Starter:
         # showing anything. Check the final program scan before claiming success
         # or trying Proton. Never rerun a slow installer just because it was quiet.
         if installer and not console and not (seen or again) and lasted > EARLY:
+            # A failed bootstrapper may only report a missing runtime after
+            # unpacking. Let the bounded .NET repair loop handle this attempt.
+            if program.returncode and NO_NET.search(log_end(since)):
+                return ""
             return "quiet"
         if seen or again or lasted > LATE:
             return "worked"

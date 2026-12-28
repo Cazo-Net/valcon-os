@@ -1136,6 +1136,26 @@ class TestWindow(unittest.TestCase):
             self.until(lambda: not self.rows())
             self.assertEqual(window.for_linux.App(old.key).known, {"name": "Tool", "worked": True})
 
+    def test_stalled_setup_switches_only_after_stop_and_consent(self):
+        path = self.program("Hub/Downloads/ZonaSetup64[WMgsQ].exe")
+        key, started = window.windows_file.key(path), []
+        with self.hub(started), mock.patch.object(window.support, "ready", READY), mock.patch.object(self.w, "hub_ask") as ask:
+            self.w.hub_run("windows", key, "Zona", ["open", "--key", key, path])
+            with progress.Progress("windows", key, "Zona") as note:
+                note.say("installer", way="Wine")
+                self.assertIsNone(self.w.setup_retry("windows", key, progress.running()[0]))
+                with mock.patch.object(hub, "SLOW_SETUP", -1):
+                    self.w.hub_refresh()
+                    self.assertIn("No window", self.page.rows["windows", key].words)
+                    self.w.stop_start("windows", key)
+                    self.assertEqual(ask.call_args.args[:2], ("windows", ["stop", key]))
+            ask.call_args.args[2](0)
+            self.assertEqual(len(started), 1)
+            self.assertEqual(self.w.notice.pill.text(), "Try Proton")
+            self.w.notice.pill.click()
+            self.assertEqual(len(started), 2)
+            self.assertEqual(started[-1][1][-6:], ["open", "--with", "proton", "--key", key, path])
+
     def test_hub_stops_a_start(self):
         """Stop ends a start, whatever it is doing, and its line goes with it."""
         code = ("import sys, time\nsys.path.insert(0, sys.argv[1])\nfrom valcon_apps import progress\nprogress.unwind_on_stop()\n"
