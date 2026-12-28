@@ -7,9 +7,11 @@ and are checked. Wine is the version of winehq.org, built by Kron4ek so that it 
 import contextlib
 import fcntl
 import functools
+import hashlib
 import os
 import pathlib
 import shutil
+import stat
 import subprocess
 import tempfile
 
@@ -54,6 +56,80 @@ NET_MB = 78   # each of these, about
 FREE_GB, PROTON_FREE_GB = 2.5, 4
 MANAGED, RETIRED = ".valcon-runtime-lease-v1", ".valcon-runtime-retired"
 TAG = "Signature: 8a477f597d28d172789f06886806bc55\n# Valcon can fetch this again, so backups leave it out.\n"
+
+# Fixed Microsoft CDN URLs and hashes from the two winget-pkgs manifests
+# Microsoft.VCRedist.2015+.{x86,x64}, version 14.52.37029.0 (2026-11-06).
+# https://github.com/microsoft/winget-pkgs/tree/master/manifests/m/Microsoft/VCRedist/2015%2B
+VC_VERSION = "14.52.37029.0"
+VC_RELEASE = "https://download.visualstudio.microsoft.com/download/pr/78d061c5-9ef3-42ab-98ed-3309d1095dc4/"
+VC_HASHES = {
+    "VC_redist.x86.exe": "7b0117e6e20e9e349029c000a8a2715a52cf37c15b6bb697b2908e8bc7066cdf",
+    "VC_redist.x64.exe": "9c02c9ed120f671b900e6b9471d890e3b2414117a7e53f4ae2e855466fa2b7c9",
+}
+VC_LIMIT = 100 << 20   # refuse an unexpected cache file masquerading as a redistributable
+
+
+def vc_place():
+    folder = PLACE / "vcredist"
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    (folder / "CACHEDIR.TAG").write_text(TAG)
+    version = folder / VC_VERSION
+    version.mkdir(exist_ok=True, mode=0o700)
+    return version
+
+
+def vc_verified(path, checksum):
+    """Recheck cached bytes, not a marker or a name. Never follow a link or read a pipe."""
+    try:
+        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC), "rb") as file:
+            about = os.fstat(file.fileno())
+            return stat.S_ISREG(about.st_mode) and 0 < about.st_size <= VC_LIMIT and hashlib.file_digest(file, "sha256").hexdigest() == checksum
+    except OSError:
+        return False
+
+
+def vc_ready():
+    return all(vc_verified(vc_place() / name, checksum) for name, checksum in VC_HASHES.items())
+
+
+def add_vc():
+    """Fetch the two architectures once. Publish only verified, complete files."""
+    place = vc_place()
+    with locked(place):
+        tidy()
+        if not vc_ready() and shutil.disk_usage(PLACE).free < 500 * 10**6:
+            raise Problem("Visual C++ needs 500 MB of free disk space for setup.")
+        for at, (name, checksum) in enumerate(VC_HASHES.items()):
+            if vc_verified(place / name, checksum):
+                continue
+            with fresh() as new:
+                file = new / name
+                with span(at / len(VC_HASHES), (at + 1) / len(VC_HASHES)):
+                    download(f"{VC_RELEASE}{checksum.upper()}/{name}", checksum, file)
+                if not vc_verified(file, checksum):
+                    raise Problem("Visual C++ download verification failed.")
+                file.replace(place / name)
+        return tuple(place / name for name in VC_HASHES)
+
+
+def install_vc(base, home):
+    """Run only the pinned installers in the app's own offline seal.
+    No screen, shared Windows folder, other downloads, or privileged host command.
+    """
+    place = vc_place()
+    with locked(place, shared=True):
+        if not vc_ready():
+            raise Problem("Visual C++ download verification failed.")
+        files = tuple(place / name for name in VC_HASHES)
+        command = seal.command(base, home, [*seal.INSIDE, "vc14"], files=files)
+        quiet = dict.fromkeys(("stdin", "stdout", "stderr"), subprocess.DEVNULL)
+        with seal.start(command, **quiet) as asked:
+            try:
+                return asked.wait(300) == 0
+            except subprocess.TimeoutExpired:
+                asked.kill()
+                asked.wait()
+                return False
 
 
 def ready(proton=False):
