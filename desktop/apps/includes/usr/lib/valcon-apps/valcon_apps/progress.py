@@ -20,6 +20,9 @@ STEPS = {
     "support": "Getting Windows support, {support} MB. This is needed only once.",   # no start does it: the store gets it before one
     "proton": "Getting Proton, {proton} MB. This is needed only once.",
     "net": "Getting Microsoft's .NET. This is needed only once.",
+    "vc": "Getting Microsoft's Visual C++ runtime. This is needed only once.",
+    "vc-asking": "A message asks whether to get Visual C++ on this possibly limited network.",
+    "vc-install": "Installing Visual C++ in this app's Windows environment.",
     "waiting": "Waiting for the connection to the internet. The download goes on by itself.",
     "unpacking": "Unpacking it. This is needed only once.",
     "preparing": "Preparing Windows for it.",
