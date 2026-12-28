@@ -10,6 +10,7 @@ Window {
     id: stage
 
     property var source     // the window that moves now
+    property real originalOpacity: 1
 
     visible: false
     color: "transparent"
@@ -22,6 +23,18 @@ Window {
     }
 
     function play(window) {
+        const target = window.minimized ? 1 : 0;
+        if (source === window && motion.running && Kirigami.Units.longDuration > 0) {
+            // Keep the snapshot and current position, even when a click
+            // reverses the direction before the last frame.
+            if (motion.to !== target) {
+                motion.to = target;
+                if (!window.minimized) {
+                    window.opacity = 0;
+                }
+            }
+            return;
+        }
         finish();
         if (Kirigami.Units.longDuration === 0 || !window.onAllDesktops && !window.desktops.includes(Workspace.currentDesktop)) {
             return;     // no animations wanted, or on a desktop that doesn't show
@@ -42,8 +55,8 @@ Window {
         flow.from = Qt.rect(from.x - left, from.y - top, from.width, from.height);
         flow.to = Qt.rect(to.x - left, to.y - top, to.width, to.height);
         source = window;
-        motion.to = window.minimized ? 1 : 0;
-        motion.done = 0;
+        originalOpacity = window.opacity;
+        motion.to = target;
         flow.progress = 1 - motion.to;
         if (!window.minimized) {
             window.opacity = 0;     // until it has arrived
@@ -55,9 +68,7 @@ Window {
     function finish() {
         motion.stop();
         if (source) {
-            if (!source.minimized) {
-                source.opacity = 1;
-            }
+            source.opacity = originalOpacity;
             source = null;
         }
         visible = false;
@@ -88,12 +99,11 @@ Window {
     FrameAnimation {
         id: motion
         property real to
-        property real done
         readonly property real duration: (to === 1 ? 0.5 : 0.4) * Kirigami.Units.longDuration / 150
         onTriggered: {
-            done = Math.min(1, done + Math.min(frameTime / duration, 1 / 6));
-            flow.progress = to === 1 ? done : 1 - done;
-            if (done === 1) {
+            const step = duration > 0 ? Math.min(frameTime / duration, 1 / 6) : 1;
+            flow.progress = to === 1 ? Math.min(1, flow.progress + step) : Math.max(0, flow.progress - step);
+            if (flow.progress === to) {
                 stage.finish();
             }
         }

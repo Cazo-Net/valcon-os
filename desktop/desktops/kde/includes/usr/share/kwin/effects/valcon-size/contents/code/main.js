@@ -10,6 +10,7 @@ const arriving = 400;   // ms in which a new window gets its first place. It has
 function managed(window) {
     return window.managed && window.visible && !window.minimized && (window.normalWindow || window.dialog) && !window.popupWindow
         && !window.move && !window.resize && Date.now() - window.valconSince > arriving
+        && !(Date.now() < window.valconDockUntil)
         && !effects.hasActiveFullScreenEffect;
 }
 
@@ -70,7 +71,13 @@ function watch(window, since) {
     });
 
     window.windowStartUserMovedResized.connect(stop);
-    window.minimizedChanged.connect(() => stop(window));
+    window.minimizedChanged.connect(() => {
+        // Restoring can resize a tiled or maximized window. Let Magic Lamp own
+        // that transition, including geometry changes queued after the signal.
+        // Match Effect-magiclamp in kwinrc and respect the desktop speed.
+        window.valconDockUntil = window.minimized ? 0 : Date.now() + animationTime(460);
+        stop(window);
+    });
 }
 
 effect.animationEnded.connect((window, id) => {
