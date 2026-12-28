@@ -31,6 +31,7 @@ HOME = pathlib.Path(os.environ["HOME"])
 DRIVE = HOME / ".wine/drive_c"
 LOG = HOME / "last.log"
 NO_SCREEN = 3
+PREFIX_ERROR = 4
 EARLY = 20   # seconds; an error after that is the program's own business
 LATE = 120   # what ran that long has worked, even if it crashed in the end
 LEFT = 10   # how long the helpers of a crashed program may go on without a window
@@ -157,13 +158,27 @@ def protons_files():
                 place.symlink_to(file)
 
 
-def change_over():
-    """When the other one of Wine and Proton had the small Windows last, it is made to fit first. That takes seconds, on a slow computer many, and must not
-    count for the program: one that ran for a while has worked. Without a screen, because Wine shows a window of its own meanwhile."""
-    with contextlib.suppress(OSError, ValueError):   # it writes down which list of its parts it went by
-        if int((HOME / ".wine/.update-timestamp").read_text()) != int(os.stat("/wine/share/wine/wine.inf").st_mtime):
-            wine("wineboot", "-i", env={name: value for name, value in os.environ.items() if name != "DISPLAY"})
+def change_over(force=False):
+    """Prepare this prefix for the current engine before starting the app.
+    A failed wineboot must not be followed by a start using half-updated DLLs."""
+    try:
+        current = int(os.stat("/wine/share/wine/wine.inf").st_mtime)
+    except OSError:
+        current = None   # some builds do not expose the timestamp in this location
+    try:
+        previous = int((HOME / ".wine/.update-timestamp").read_text())
+    except (OSError, ValueError):
+        previous = None
+    if current is not None and previous == current and not force:
+        return True
+    try:
+        code = wine("wineboot", "-i", env={name: value for name, value in os.environ.items() if name != "DISPLAY"})
+    except OSError:
+        return False
+    finally:
+        with contextlib.suppress(OSError):
             subprocess.run(["wineserver", "-k"])
+    return code == 0
 
 
 def prepare():
@@ -725,7 +740,7 @@ def icon(file):
     return ""
 
 
-def main():
+def main(force=False):
     try:
         starter, orders = Starter(), queue.Queue()
     except OSError:
@@ -737,7 +752,8 @@ def main():
             starter.answers.put(order["got"]) if "got" in order else orders.put(order)
     threading.Thread(target=listen, daemon=True).start()
     protons_files()
-    change_over()
+    if not change_over(force):
+        return PREFIX_ERROR
     if settings():
         subprocess.run(["wineserver", "-k"])   # some parts of Windows read them only when they start
     folders()
@@ -779,4 +795,4 @@ def main():
 if __name__ == "__main__":
     if proton():
         for_proton()
-    sys.exit(prepare() if sys.argv[1:] == ["prepare"] else main())
+    sys.exit(prepare() if sys.argv[1:] == ["prepare"] else main(force=sys.argv[1:] == ["switch"]))

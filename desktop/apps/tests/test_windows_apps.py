@@ -74,6 +74,9 @@ if words[0] == "regedit" and "settings" in words[-1]:
     sys.exit()
 if words[0] == "wineboot":
     (home / "Files/boots").open("a").write("shown " if "DISPLAY" in os.environ else "unseen ")
+    if (home / "Files/boot-fail").exists():
+        (home / ".wine/broken").write_text("half updated")
+        sys.exit(5)
     (home / ".wine/.update-timestamp").write_text("%d\n" % os.stat("/wine/share/wine/wine.inf").st_mtime); sys.exit()
 name = pathlib.Path(words[-1]).name
 if "only7" in name:
@@ -363,6 +366,98 @@ class TestLook(Base):
 
 
 class TestApps(Base):
+    def test_default_wine_is_a_different_engine_from_proton(self):
+        for running, requested, expected in ((True, None, True), (True, "Windows 7", True), (True, "Proton", False), (False, None, False), (False, "Proton", True)):
+            self.assertEqual(apps.other_engine({"way": requested}, running), expected)
+        self.assertFalse(apps.other_engine({}, True))
+
+    def test_engine_migration_rolls_back_failed_prefix_and_shortcuts(self):
+        app = self.app(runtime_base="old-wine", choice="Proton", programs=[{"name": "App", "path": "app.exe", "way": "Windows 10", "game": 0}])
+        app.home.mkdir()
+        old = app.home / "registry"
+        old.write_text("before")
+        base = HOME / "new-proton"
+        base.mkdir()
+        order = {"path": "app.exe", "program": 0, "way": "Proton"}
+        def look_after(app, *args):
+            self.assertTrue((app.place / "runtime-recovery/home/registry").exists())
+            old.write_text("broken")
+            apps.heard(app, {"event": "programs", "programs": []}, None, None)
+            self.assertEqual(app.known["programs"][0]["path"], "app.exe")
+            app.proton = True
+            apps.heard(app, {"event": "failed", "program": 0, "missing": []}, None, None)
+        with mock.patch.object(apps, "ask", return_value=None), mock.patch.object(apps, "layer", return_value=(base, order)), \
+                mock.patch.object(apps, "look_after", side_effect=look_after):
+            apps.run(app, order)
+        self.assertEqual(old.read_text(), "before")
+        self.assertEqual(app.known["runtime_base"], "old-wine")
+        self.assertEqual(app.known["programs"][0]["path"], "app.exe")
+        self.assertTrue(progress.failure(app.known))
+        self.assertFalse((app.place / "runtime-recovery").exists())
+
+    def test_engine_migration_keeps_new_prefix_only_after_worked(self):
+        app = self.app(runtime_base="old-wine", programs=[{"name": "App", "path": "app.exe", "way": "Windows 10", "game": 0}])
+        app.home.mkdir()
+        registry = app.home / "registry"
+        registry.write_text("before")
+        base = HOME / "new-proton"
+        base.mkdir()
+        order = {"path": "app.exe", "program": 0, "way": "Proton"}
+        def look_after(app, *args):
+            registry.write_text("converted")
+            apps.heard(app, {"event": "programs", "programs": [{"name": "App", "path": "new.exe"}]}, None, None)
+            self.assertEqual(app.known["programs"][0]["path"], "app.exe")
+            app.proton = True
+            apps.heard(app, {"event": "worked", "program": 0, "way": "Windows 10"}, None, None)
+            self.assertFalse((app.place / "runtime-recovery").exists())
+        with mock.patch.object(apps, "ask", return_value=None), mock.patch.object(apps, "layer", return_value=(base, order)), \
+                mock.patch.object(apps, "look_after", side_effect=look_after):
+            apps.run(app, order)
+        self.assertEqual(registry.read_text(), "converted")
+        self.assertEqual(app.known["runtime_base"], "new-proton")
+        self.assertEqual(app.known["programs"][0]["path"], "new.exe")
+        with mock.patch.object(apps, "ask", return_value=None), mock.patch.object(apps, "layer", return_value=(base, order)), \
+                mock.patch.object(apps, "look_after", return_value=None), mock.patch.object(apps.RuntimeTrial, "__init__") as copy:
+            apps.run(app, order)
+        copy.assert_not_called()   # no large copy on ordinary starts
+
+    def test_file_run_with_a_different_engine_invalidates_the_prefix_record(self):
+        app = self.app(runtime_base="old-wine", alone=True)
+        app.home.mkdir()
+        base = HOME / "new-proton"
+        base.mkdir()
+        order = {"path": "/open/App.exe", "way": "Proton"}
+        with mock.patch.object(apps, "ask", return_value=None), mock.patch.object(apps, "layer", return_value=(base, order)), \
+                mock.patch.object(apps, "look_after", return_value=None):
+            apps.run(app, order, file=self.file("App.exe"))
+        self.assertEqual(app.known["runtime_base"], "")
+
+    def test_engine_recovery_can_resume_an_interrupted_rollback(self):
+        app = self.app()
+        app.home.mkdir()
+        original = app.home / "registry"
+        original.write_text("before")
+        trial = apps.RuntimeTrial(app, HOME / "new")
+        original.write_text("broken")
+        app.home.rename(trial.place / "failed-home")
+        # Simulate the runner dying between the two renames. The original
+        # prefix is still in the trusted checkpoint and is restored next time.
+        apps.RuntimeTrial.recover(app)
+        self.assertEqual(original.read_text(), "before")
+        self.assertFalse(trial.place.exists())
+        apps.RuntimeTrial.recover(app)   # idempotent
+
+    def test_engine_copy_failure_does_not_change_existing_prefix(self):
+        app = self.app()
+        app.home.mkdir()
+        original = app.home / "registry"
+        original.write_text("before")
+        result = subprocess.CompletedProcess([], 1)
+        with mock.patch.object(subprocess, "run", return_value=result), self.assertRaises(Problem):
+            apps.RuntimeTrial(app, HOME / "new")
+        self.assertEqual(original.read_text(), "before")
+        self.assertFalse((app.place / "runtime-recovery").exists())
+
     def test_one_setup_per_prefix(self):
         first = {"installer": True, "source": "a" * 24, "path": "/open/setup.exe", "quiet_msi": False, "way": None}
         self.assertEqual(apps.setup_request(first, dict(first)), "ok")
@@ -602,6 +697,36 @@ class TestApps(Base):
 
 
 class TestInside(unittest.TestCase):
+    def test_wineboot_error_is_not_a_prepared_prefix(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(inside, "HOME", pathlib.Path(folder)):
+            stamp = inside.HOME / ".wine/.update-timestamp"
+            stamp.parent.mkdir()
+            stamp.write_text("1")
+            real_stat = os.stat
+            def stat(path, *args, **kw):
+                if path == "/wine/share/wine/wine.inf":
+                    return types.SimpleNamespace(st_mtime=2)
+                return real_stat(path, *args, **kw)
+            with mock.patch.object(os, "stat", side_effect=stat), mock.patch.object(inside, "wine", return_value=5) as boot, \
+                    mock.patch.object(subprocess, "run") as server:
+                self.assertFalse(inside.change_over())
+                boot.assert_called_once()
+                self.assertNotIn("DISPLAY", boot.call_args.kwargs["env"])
+                server.assert_called_once_with(["wineserver", "-k"])
+                boot.reset_mock()
+                boot.return_value = 0
+                self.assertTrue(inside.change_over())
+                stamp.write_text("2")
+                boot.reset_mock()
+                self.assertTrue(inside.change_over())
+                boot.assert_not_called()
+                self.assertTrue(inside.change_over(force=True))
+                boot.assert_called_once()
+            with mock.patch.object(os, "stat", side_effect=FileNotFoundError), mock.patch.object(inside, "wine", return_value=5) as boot, \
+                    mock.patch.object(subprocess, "run"):
+                self.assertFalse(inside.change_over())
+                boot.assert_called_once()
+
     def test_per_user_installation_without_shortcuts(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(inside, "DRIVE", pathlib.Path(folder)):
             root = inside.DRIVE / "users/windows/AppData"
@@ -1379,6 +1504,10 @@ class TestSeal(Base):
         base = support.PLACE / f"support-{support.VERSION}"
         (base / "wine/bin").mkdir(parents=True)
         (base / "home/.wine/drive_c").mkdir(parents=True)
+        (base / "wine/share/wine").mkdir(parents=True)
+        (base / "wine/share/wine/wine.inf").touch()
+        os.utime(base / "wine/share/wine/wine.inf", (5, 5))
+        (base / "home/.wine/.update-timestamp").write_text("5\n")
         (HOME / "engagements/acme").mkdir(parents=True)
         self.bus = HOME / "bus"
         with (base / "wine/bin/wine").open("w") as file:
@@ -1501,7 +1630,7 @@ class TestSeal(Base):
     def test_a_game_that_ran_with_proton_and_fails_now(self):
         self.add_proton()
         path = self.file("shown onlywine.exe", product="Fun 1.0")
-        self.app(look.key(path), files=[look.key(path)], alone=True, way="Proton").home.mkdir()
+        self.app(look.key(path), files=[look.key(path)], alone=True, way="Proton").make(support.ready(proton=True))
         apps.open_file(path)
         self.assertEqual((self.told, (apps.FILES / "tries").read_text(), apps.of_file(path).known["way"]),
                          ([("Trying file with Wine", "It did not run with Proton.")], "xxxx", "Windows 10"))
@@ -1536,13 +1665,41 @@ class TestSeal(Base):
                 self.assertEqual(apps.start(app.key, 2), 0)
                 first.join(30)
                 self.assertEqual(ways(), ["Windows 10", "Windows 10", way])
-        self.assertEqual((said, self.told), ([("starting", "Wine"), ("open", "Wine")] * 2 + [("starting", "Proton"), ("open", "Proton")], []))
+        self.assertEqual((said, self.told), ([("starting", "Wine"), ("open", "Wine")] * 2 + [("preparing", ""), ("starting", "Proton"), ("open", "Proton")], []))
+
+    def test_failed_wineboot_switch_restores_the_installed_prefix(self):
+        self.add_proton()
+        wine, proton = support.ready(), support.ready(proton=True)
+        for made, base in enumerate((wine, proton), 5):
+            (base / "wine/share/wine").mkdir(parents=True, exist_ok=True)
+            (base / "wine/share/wine/wine.inf").touch()
+            os.utime(base / "wine/share/wine/wine.inf", (made, made))
+        app, _ = self.installed("shown a", "shown b")
+        stamp = app.home / ".wine/.update-timestamp"
+        stamp.write_text("5")
+        apps.FILES.mkdir()
+        (apps.FILES / "boot-fail").touch()
+        apps.choose(app.key, "proton")
+        apps.start(app.key, 1)
+        before = apps.App(app.key)
+        self.assertEqual(before.known["runtime_base"], wine.name)
+        self.assertEqual(stamp.read_text(), "5")
+        self.assertFalse((app.home / ".wine/broken").exists())
+        self.assertTrue(progress.failure(before.known))
+        self.assertEqual(len(before.known["programs"]), 2)
+        self.assertTrue((apps.FILES / "boot-fail").exists())
+        (apps.FILES / "boot-fail").unlink()
+        apps.start(app.key, 1)
+        after = apps.App(app.key)
+        self.assertEqual(after.known["runtime_base"], proton.name)
+        self.assertEqual(stamp.read_text(), "6\n")
+        self.assertIsNone(progress.failure(after.known))
 
     def test_changing_between_wine_and_proton(self):
         """The small Windows is made to fit before the program starts, because a program that ran for a while has worked. Wine's window about it is not seen."""
         self.add_proton()
         for made, base in enumerate((support.ready(), support.ready(proton=True)), 5):
-            (base / "wine/share/wine").mkdir(parents=True)
+            (base / "wine/share/wine").mkdir(parents=True, exist_ok=True)
             (base / "wine/share/wine/wine.inf").touch()
             os.utime(base / "wine/share/wine/wine.inf", (made, made))
         app, ways = self.installed("shown a", "shown b")

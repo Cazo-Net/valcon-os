@@ -34,6 +34,7 @@ LEARNED = support.PLACE / "learned.json"
 MENU = support.PLACE.parent / "applications"
 MOST = 500
 NO_SCREEN = 3   # how inside.py ends then
+PREFIX_ERROR = 4   # the runtime could not prepare the Windows prefix
 CANT = "This program can't run here"   # what is said above the reason
 WAYS = ("Windows 10", "Windows 7", "Windows XP", "Windows 10 without 3D", "Proton")   # the last one is another Wine, so it needs a start of its own
 CHOICES = {"wine": "Wine", "proton": "Proton", "best": ""}   # what the user can set for an app. With the last one Valcon chooses
@@ -68,6 +69,7 @@ class App:
         self.known = {}
         self.proton, self.orders, self.trouble = False, 0, None   # about this run: if Proton runs it, how much was started, and what to say if that failed
         self.proton_unavailable = False   # a failed download is not repeated during the same launch
+        self.runtime_trial = None   # a different runtime has not yet proved that it can start the installed program
         self.setup_way = None   # a setup window is not evidence that a program was installed
         self.both = False   # and if this is the second try of the run, after the one with the other of Wine and Proton
         self.others = set()   # the numbers of programs that run with the other one only because something of the app was open with that
@@ -155,6 +157,7 @@ class App:
             if subprocess.run(["cp", "--archive", "--reflink=auto", "--", base / "home", f"{new}/home"]).returncode:
                 raise Problem("There is not enough room on the disk for this app.")
             os.rename(f"{new}/home", self.home)
+        self.save(runtime_base=base.name)
 
     def got_programs(self, programs):
         """An installer has added programs. Their names and pictures come from it, so they are cut down to what is harmless."""
@@ -228,6 +231,74 @@ class App:
                 return
             time.sleep(.25)   # its last program is still ending
         raise Problem("Some of its files could not be deleted.")
+
+
+class RuntimeTrial:
+    """A recovery copy of an installed app's private Windows, before using a
+    different Wine/Proton build. On Btrfs the large files are reflinks; on a
+    disk without reflinks cp makes a normal copy or fails before the switch.
+
+    The running program sees only home, never the recovery copy. The caller
+    holds the app lock. No shared user files or downloaded installers are
+    copied, reverted, or deleted here.
+    """
+
+    def __init__(self, app, base):
+        self.app, self.base, self.programs = app, base, None
+        self.place = app.place / "runtime-recovery"
+        app.steps.say("preparing")
+        if app.home.is_symlink() or not app.home.is_dir() or self.place.exists():
+            raise Problem("The Windows environment can not be checkpointed. Its previous files have been kept.")
+        # Publish the recovery copy only once cp has finished. If the copy
+        # fails, the original has not been opened for writing by another engine.
+        with tempfile.TemporaryDirectory(dir=app.place, prefix="runtime-new-", ignore_cleanup_errors=True) as new:
+            saved = pathlib.Path(new) / "saved"
+            saved.mkdir(mode=0o700)
+            if subprocess.run(["cp", "--archive", "--reflink=auto", "--", app.home, saved / "home"], stdin=subprocess.DEVNULL).returncode:
+                raise Problem("There is not enough room, or the Windows environment could not be copied. The previous runtime has been kept.")
+            saved.rename(self.place)
+
+    @staticmethod
+    def retire(place):
+        """Mark the checkpoint as no longer needed before deleting its copy.
+        An interrupted deletion must never later be mistaken for a rollback."""
+        discard = place.with_name(f"runtime-discard-{time.time_ns()}")
+        place.rename(discard)
+        shutil.rmtree(discard, ignore_errors=True)
+
+    @classmethod
+    def recover(cls, app):
+        """Finish a rollback, including one interrupted after either rename.
+        The good copy is never deleted before it has been put back."""
+        place = app.place / "runtime-recovery"
+        if place.is_symlink() or place.exists() and not place.is_dir():
+            raise Problem("The Windows recovery folder is not valid. Its files have been kept.")
+        if place.is_dir():
+            saved, failed = place / "home", place / "failed-home"
+            if saved.is_symlink() or saved.exists() and not saved.is_dir():
+                raise Problem("The previous Windows environment could not be restored. Its recovery folder has been kept.")
+            if saved.is_dir():
+                if app.home.exists() or app.home.is_symlink():
+                    if failed.exists() or failed.is_symlink():
+                        raise Problem("The previous Windows environment could not be restored. Both copies have been kept.")
+                    app.home.rename(failed)
+                saved.rename(app.home)
+            elif not failed.is_dir() or not app.home.is_dir() or app.home.is_symlink():
+                raise Problem("The previous Windows environment could not be restored. Its recovery folder has been kept.")
+            cls.retire(place)
+        # A process may have ended while copying, or after accepting a trial.
+        # These are never the authoritative recovery copy.
+        for pattern in ("runtime-new-*", "runtime-discard-*"):
+            for left in app.place.glob(pattern):
+                if left.is_dir() and not left.is_symlink():
+                    shutil.rmtree(left, ignore_errors=True)
+
+    def accept(self):
+        # Retire before recording the new runtime. An interrupted note write
+        # causes an extra checkpoint later, not a false claim that a reverted
+        # prefix belongs to the new engine.
+        self.retire(self.place)
+        self.app.save(runtime_base=self.base.name)
 
 
 def png(pixels, width):
@@ -522,6 +593,7 @@ def run(app, order, facts=None, file=None, folder=None):
     with held(app, order) as lock, contextlib.ExitStack() as stack:
         if not lock:
             return 0
+        RuntimeTrial.recover(app)
         if order.get("installer"):
             # The other caller may have finished between our first read and the
             # acquisition of the lock. Even a failed setup must not be started
@@ -539,8 +611,30 @@ def run(app, order, facts=None, file=None, folder=None):
         FILES.mkdir(exist_ok=True)
         while order:
             base, this = layer(app, order, lock)
+            if base is None:
+                raise Problem("The Windows runtime is no longer here. Get Windows support in Matjon again.")
             app.make(base)
-            order = look_after(app, this, base, file, folder)
+            # Installed applications share a private prefix. Try an engine
+            # change against a recovery copy, including a new version of the
+            # same engine. Ordinary starts on the same build incur no copy.
+            if app.known.get("runtime_base") != base.name:
+                if this.get("program") is not None and app.known.get("programs"):
+                    app.runtime_trial = RuntimeTrial(app, base)
+                elif app.known.get("runtime_base"):
+                    # An installer or standalone file does not use this
+                    # installed-program transaction. Do not leave a trusted
+                    # engine record for a prefix it may now change.
+                    app.save(runtime_base="")
+            trial, before = app.runtime_trial, app.known.get("failed")
+            try:
+                order = look_after(app, this, base, file, folder)
+            finally:
+                if app.runtime_trial is not None:
+                    RuntimeTrial.recover(app)
+                    app.runtime_trial = None
+            if trial and app.known.get("runtime_base") != base.name and not order and not stopped(app):
+                if not app.trouble and app.known.get("failed") == before:
+                    failed(app, f"{app.name} could not start", "The new runtime did not confirm a start. Its previous Windows environment was restored.")
             if app.trouble and this.get("quiet_msi") and not order and not stopped(app):
                 gave_up(app, "Quiet setup did not finish", "Open the MSI again and choose Run it to see the setup questions.")
             elif app.trouble and not order and not stopped(app):
@@ -612,6 +706,11 @@ def stop(key):
     return app.name
 
 
+def other_engine(order, proton):
+    """None is the default Wine profile, not an unspecified engine."""
+    return "way" in order and (order["way"] == "Proton") != proton
+
+
 def setup_request(active, incoming):
     """Keep one installer in a prefix at a time. A repeated click is an
     acknowledgement, never a second installation. Other starts must wait
@@ -637,7 +736,10 @@ def look_after(app, order, base, file, folder, fixed=False):
     links = Door(door(app).parent)
     files = [file, *look.parts(file)] if file and not folder else []
     card = launch.faster_card() if launch.is_game(*app.as_game(order.get("program"))) else {}
-    command = seal.command(base, app.home, seal.INSIDE, FILES, files, folder, changes, fixed, screen=True, net=support.net(), door=links.path, card=card)
+    # Wine's timestamp alone cannot distinguish builds with identical
+    # wine.inf mtimes. A known engine change always prepares the prefix.
+    words = [*seal.INSIDE, "switch"] if app.runtime_trial is not None and app.known.get("runtime_base") else seal.INSIDE
+    command = seal.command(base, app.home, words, FILES, files, folder, changes, fixed, screen=True, net=support.net(), door=links.path, card=card)
     place, opened = door(app), order["path"]
     place.unlink(missing_ok=True)
     try:
@@ -659,7 +761,7 @@ def look_after(app, order, base, file, folder, fixed=False):
         knocks.listen()
 
         def pass_on(order):
-            other = bool(order.get("way")) and (order["way"] == "Proton") != app.proton   # if nothing is open any more, it comes back, for a new seal
+            other = other_engine(order, app.proton)   # if nothing is open any more, it comes back, for a new seal
             (app.others.add if other else app.others.discard)(order.get("program"))
             waiting.append(order)
             app.orders += 1
@@ -680,6 +782,12 @@ def look_after(app, order, base, file, folder, fixed=False):
                             pass
                         elif str(order["path"]).startswith("/") and order["path"] != opened:
                             line.sendall(b"no")
+                            continue
+                        elif app.runtime_trial is not None:
+                            # A second installed program must not mutate the
+                            # unconfirmed prefix or prove success for the first one.
+                            same = all(order.get(name) == active_order.get(name) for name in ("path", "program", "way"))
+                            line.sendall(b"ok" if same else b"no")
                             continue
                         else:
                             decision = setup_request(active_order, order)
@@ -726,6 +834,9 @@ def look_after(app, order, base, file, folder, fixed=False):
                 sealed.stdin.close()
     if sealed.returncode == NO_SCREEN:
         raise Problem("The screen could not be reached. Try again in a moment.")
+    if sealed.returncode == PREFIX_ERROR:
+        failed(app, f"{app.name} could not start", "Its Windows environment could not be prepared for this runtime.")
+        return None
     if waiting and sealed.returncode > 0:   # the seal itself could not be made
         if folder and not fixed:   # Linux lays nothing over a folder on some disks, such as sticks with FAT or exFAT
             return look_after(app, order, base, file, folder, fixed=True)
@@ -760,7 +871,19 @@ def heard(app, word, file, folder):
     mine = isinstance(number, int) and 0 <= number < len(programs)
     if "way" in word:
         word["way"] = "Proton" if app.proton else word["way"] if word["way"] != "Proton" else ""   # which of the two it is, is not for the program to say
+    if word["event"] == "programs" and app.runtime_trial is not None:
+        # Until the new engine starts the installed program, keep its current
+        # shortcuts, icons and indices. They belong to the recoverable prefix.
+        app.runtime_trial.programs = word["programs"]
+        return
     if word["event"] == "worked" and word["way"] in WAYS:
+        pending = None
+        if app.runtime_trial is not None:
+            if not mine:
+                return
+            pending = app.runtime_trial.programs
+            app.runtime_trial.accept()
+            app.runtime_trial = None
         app.steps.say("open", way="Proton" if app.proton else "Wine")
         if app.known.pop("failed", None):   # what went wrong the last time is over
             app.save()
@@ -784,6 +907,8 @@ def heard(app, word, file, folder):
             app.show()
         if app.process:
             launch.game_mode(app.process, *app.as_game(number))
+        if pending is not None:
+            heard(app, {"event": "programs", "programs": pending}, file, folder)
     elif word["event"] == "quiet" and word["way"] in WAYS:   # it ended at once, without an error or a window. Some installers do.
         if not mine and (programs or app.known.get("worked")):
             if file is not None and app.known.get("alone") is False and app.counts(app.known.get("product"), app.known):
