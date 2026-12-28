@@ -777,15 +777,24 @@ class Window(hub.Hub, QMainWindow):
             if identity.matches(labels, keys, title, job.item.key if job.item else ""):
                 self.notice.say(f"{ui.plain(title, 60)} is already being installed", "Wait for setup to finish.")
                 return True
-        for (side, key), start in self.picked.items():
-            if side != "windows" or source == "windows" or not start.get("setup"):
-                continue
-            if identity.installer(start["setup"][-1]) in labels - {""} and (start["waits"] or time.monotonic() - start["when"] < hub.PATIENCE
-                    or any(n["side"] == side and n["key"] == key for n in hub.progress.running())):
-                self.notice.say("Windows setup is already running", "Check its progress in the Hub before installing another version.")
-                return True
         match = self.existing_copy(source, ref, labels, keys)
         if not match:
+            # Do not treat the very same launcher as a competitor, including
+            # the recheck after a Windows runtime download. Check both sides
+            # and all file-open forms, not just the simple Windows setup form.
+            for (side, key), start in self.picked.items():
+                if side not in ("windows", "linux") or (side, source) in (("windows", "windows"), ("linux", "file")):
+                    continue
+                candidate = start.get("candidate") or (start.get("setup") or [""])[-1]
+                if not candidate:
+                    continue
+                if not (identity.matches(labels, (), identity.installer(candidate), "") or identity.matches(labels, (), start.get("name", ""), "")):
+                    continue
+                if start.get("waits") or time.monotonic() - start["when"] < hub.PATIENCE or any(
+                        n["side"] == side and n["key"] == key for n in hub.progress.running()):
+                    edition = "Windows" if side == "windows" else "Linux"
+                    self.notice.say(f"A matching {edition} app is starting", "Check its progress in the Hub before installing another version.")
+                    return True
             return False
         app, offer = match
         # Pin the installed source even when the user has selected another
