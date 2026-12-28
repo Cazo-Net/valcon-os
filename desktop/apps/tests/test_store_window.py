@@ -1159,6 +1159,44 @@ class TestWindow(unittest.TestCase):
             self.assertFalse(self.w.sure)
             self.assertEqual(self.log(), [])
 
+    def test_waiting_windows_installer_rechecks_newly_installed_linux_copy(self):
+        path = self.program("Hub/ChatSetup64.exe")
+        key = window.windows_file.key(path)
+        words = ["open", "--key", key, path]
+        started = []
+        with self.hub(started), mock.patch.object(window.support, "ready", return_value=None), mock.patch.object(self.w, "start"):
+            self.w.hub_run("windows", key, "Chat", words)
+            self.assertEqual(self.w.picked["windows", key]["waits"], words)
+            self.assertEqual(started, [])
+            self.w.installed = {("flathub", "app/a.Chat/x86_64/stable")}
+            job = window.Job([], "windows")
+            job.answer = {"done": True}
+            self.w.hub_supported(job)
+            self.assertEqual(started, [])
+            self.assertNotIn(("windows", key), self.w.picked)
+            self.assertIn("Linux version", self.page.words)
+
+    def test_cross_platform_pending_file_launch_prevents_second_copy(self):
+        linux = self.program("Hub/Chat.AppImage", APPIMAGE)
+        windows = self.program("Hub/ChatSetup64.exe")
+        first, second = "a" * 24, window.windows_file.key(windows)
+        started = []
+        with self.hub(started), mock.patch.object(window.support, "ready", READY):
+            self.w.hub_run("linux", first, "Chat", ["open", "--key", first, "--apart", linux])
+            self.assertEqual(self.w.picked["linux", first]["candidate"], linux)
+            self.w.hub_run("windows", second, "Chat", ["open", "--key", second, "--with-folder", windows])
+            self.assertEqual(len(started), 1)
+            self.assertNotIn(("windows", second), self.w.picked)
+            self.assertIn("Linux app is starting", self.w.notice.words)
+            self.w.picked.clear()
+            self.w.hub_run("windows", second, "Chat", ["open", "--key", second, "--with-folder", windows])
+            self.assertEqual(self.w.picked["windows", second]["candidate"], windows)
+            self.assertNotIn("setup", self.w.picked["windows", second])
+            with mock.patch.object(self.w, "start") as job:
+                self.w.install_package("/tmp/chat.deb", "chat", "b" * 24)
+                job.assert_not_called()
+                self.assertIn("Windows app is starting", self.w.notice.words)
+
     def test_windows_copy_intercepts_package_and_store(self):
         key = "b" * 24
         self.known("windows", key, name="Chat", worked=True, programs=[{"name": "Chat", "path": "Chat.lnk"}])
