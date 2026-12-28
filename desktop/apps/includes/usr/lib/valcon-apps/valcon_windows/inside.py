@@ -810,6 +810,49 @@ def icon(file):
     return ""
 
 
+def native_vc(path, machine):
+    """A native PE DLL of the expected architecture, not Wine's placeholder."""
+    from valcon_windows import look
+    try:
+        if path.is_symlink():
+            return False
+        head, _ = look.read(path, 4096)
+        if head[:2] != b"MZ" or b"Wine builtin DLL" in head[:256] or b"Wine fake DLL" in head[:256]:
+            return False
+        at = struct.unpack_from("<I", head, 60)[0]
+        return head[at:at + 4] == b"PE\0\0" and struct.unpack_from("<H", head, at + 4)[0] == machine and bool(struct.unpack_from("<H", head, at + 22)[0] & 0x2000)
+    except (OSError, ValueError, struct.error):
+        return False
+
+
+def install_vc():
+    """Unattended Microsoft prerequisites inside this one prefix, never on Linux."""
+    from valcon_windows import look
+    try:
+        for arch in ("x86", "x64"):
+            code = wine(f"{HOME}/open/VC_redist.{arch}.exe", "/install", "/quiet", "/norestart", cwd="/tmp", timeout=120)
+            # 3010 (restart required) is truncated to eight bits by Unix.
+            # A real Linux reboot is never requested; check the installed DLLs.
+            if code not in (0, 3010 & 255):
+                return 1
+            subprocess.run(["wineserver", "-w"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20, check=True)
+        native = set()
+        for folder, machine in (("system32", 0x8664), ("syswow64", 0x14c)):
+            system = DRIVE / "windows" / folder
+            with os.scandir(system) as entries:
+                found = {entry.name.lower() for entry in itertools.islice(entries, 10000)
+                         if look.vc14_dependency(entry.name) and native_vc(pathlib.Path(entry.path), machine)}
+            if not {"msvcp140.dll", "vcruntime140.dll"} <= found:
+                return 1
+            native |= found
+        for name in sorted(native):
+            if wine("reg", "add", r"HKCU\Software\Wine\DllOverrides", "/v", name.removesuffix(".dll"), "/t", "REG_SZ", "/d", "native,builtin", "/f"):
+                return 1
+        return int(bool(subprocess.run(["wineserver", "-w"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20).returncode))
+    except (OSError, subprocess.SubprocessError):
+        return 1
+
+
 def main(force=False):
     clear_launch_logs()
     try:
@@ -867,4 +910,4 @@ def main(force=False):
 if __name__ == "__main__":
     if proton():
         for_proton()
-    sys.exit(prepare() if sys.argv[1:] == ["prepare"] else main(force=sys.argv[1:] == ["switch"]))
+    sys.exit(prepare() if sys.argv[1:] == ["prepare"] else install_vc() if sys.argv[1:] == ["vc14"] else main(force=sys.argv[1:] == ["switch"]))

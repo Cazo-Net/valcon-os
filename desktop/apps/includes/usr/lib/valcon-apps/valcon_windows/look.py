@@ -34,6 +34,16 @@ GRAPHICS_RUNTIME = re.compile(
     re.ASCII | re.IGNORECASE)
 
 
+# v14 is the only native redistributable in the pinned recovery catalogue.
+# Older MSVC releases and OS-owned UCRT components are diagnostic-only.
+VC14_DLLS = frozenset(("msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "msvcp140_atomic_wait.dll", "msvcp140_codecvt_ids.dll",
+                       "vcruntime140.dll", "vcruntime140_1.dll", "vcruntime140_threads.dll", "concrt140.dll", "vccorlib140.dll"))
+
+
+def vc14_dependency(name):
+    return isinstance(name, str) and name.isascii() and name.lower() in VC14_DLLS
+
+
 def runtime_dependency(name):
     """Classify an exact DLL basename, never a path, URL, or app-supplied command."""
     if not isinstance(name, str):
