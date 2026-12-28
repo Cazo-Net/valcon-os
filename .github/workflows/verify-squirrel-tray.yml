@@ -1,0 +1,46 @@
+name: Wine tray registry comparison
+on:
+  push:
+    branches: [codex/verify-squirrel-tray]
+permissions: {}
+jobs:
+  wine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Fetch exact revision and install packaged Wine
+        run: |
+          git init -q .
+          git fetch -q --depth=1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends wine wine64 xvfb xauth
+      - name: Check fresh and previously populated Wine registry
+        run: |
+          export HOME="$RUNNER_TEMP/wine-test"
+          mkdir -p "$HOME"
+          export WINEPREFIX="$HOME/.wine" WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml="
+          export PYTHONPATH="$PWD/desktop/apps/includes/usr/lib/valcon-apps/valcon_windows"
+          xvfb-run -a python3 -u - <<'PY'
+          import inside, subprocess
+          from unittest.mock import patch
+          key = r"HKCU\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\TrayNotify"
+          def reg(*args):
+              return subprocess.run(["wine","reg",*args],stdout=subprocess.PIPE)
+          subprocess.run(["wineboot","-i"],check=True)
+          reg("delete",key,"/f")
+          assert reg("query",key).returncode != 0
+          assert inside.settings()
+          subprocess.run(["wineserver","-w"],check=True)
+          assert reg("query",key).returncode == 0
+          print("PASS fresh profile creates TrayNotify")
+          assert reg("add",key,"/v","IconStreams","/t","REG_BINARY","/d","1234abcd","/f").returncode == 0
+          with patch.object(inside.keyboard,"noted",return_value="older settings"):
+              assert inside.settings()
+          subprocess.run(["wineserver","-w"],check=True)
+          before = reg("query",key,"/v","IconStreams")
+          assert before.returncode == 0 and b"1234abcd" in before.stdout.lower().replace(b"\x00",b""), before.stdout
+          print("PASS existing binary icon data preserved")
+          assert not inside.settings()
+          print("PASS saved profile avoids reimport")
+          PY
