@@ -670,6 +670,19 @@ class TestInside(unittest.TestCase):
                          [["/ShouldUseExplorerSortOrder=false"], ["-install", "-silent"], [], ["--silent"]])
         self.assertTrue(all(folder.replace("/", "\\") in command[-1] for command in got[1::2]))
 
+    def test_slow_installer_needs_a_window_or_installed_program(self):
+        with tempfile.TemporaryDirectory() as folder:
+            log = pathlib.Path(folder) / "log"
+            log.touch()
+            starter = inside.Starter.__new__(inside.Starter)
+            starter.windows, starter.drawn_by_the_processor = dict, lambda: False
+            with mock.patch.multiple(inside, LOG=log, EARLY=.01, LATE=.05, running=set):
+                for code in (0, 1):
+                    result = starter.attempt(["sh", "-c", f"sleep .1; exit {code}"], {}, folder, None, installer=True)
+                    self.assertEqual(result, "quiet")
+                self.assertEqual(starter.attempt(["sleep", ".1"], {}, folder, None), "worked")
+                self.assertEqual(starter.attempt(["sleep", ".1"], {}, folder, None, console=True, installer=True), "worked")
+
     def test_a_crash_is_no_success(self):
         """Wine's own window about a crash stays for a while, and a program's helpers can stay for ever. Neither means that it worked."""
         with tempfile.TemporaryDirectory() as folder:

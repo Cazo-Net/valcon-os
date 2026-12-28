@@ -517,7 +517,7 @@ class Hub:
                 job.hub, before = True, job.then
                 job.then = lambda job: (before and before(job), self.hub_supported(job))
         else:
-            self.hub_launch(side, words)
+            self.hub_launch(side, key, words)
         self.hub_front()
 
     def hub_front(self):
@@ -528,8 +528,12 @@ class Hub:
         self.hub_watch()
         self.hub_refresh()
 
-    def hub_launch(self, side, words):
-        QProcess.startDetached(*self.apart(*command(side), *words))
+    def hub_launch(self, side, key, words):
+        started, _pid = QProcess.startDetached(*self.apart(*command(side), *words))
+        if not started:
+            start = self.picked.pop((side, key))
+            self.notice.say(f"{start['name']} could not start", "Matjon could not start the launcher.", "Try again",
+                            self.again(lambda: self.hub_run(side, key, start["name"], words)), stay=True)
 
     def hub_supported(self, job):
         """Windows support is here, or could not be fetched: start what waited for it, or say why not."""
@@ -541,7 +545,7 @@ class Hub:
             words, start["waits"] = start["waits"], None
             if job.answer.get("done"):
                 start["when"], start["wall"] = time.monotonic(), time.time()
-                self.hub_launch("windows", words)
+                self.hub_launch("windows", key, words)
             else:
                 del self.picked["windows", key]
                 if job.answer.get("error"):

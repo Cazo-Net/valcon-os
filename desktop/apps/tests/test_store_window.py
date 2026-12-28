@@ -765,7 +765,7 @@ class TestWindow(unittest.TestCase):
         started = []
         fake = [sys.executable, str(FAKE), "windows"]
         with mock.patch.object(window, "WINDOWS", fake), mock.patch.object(window, "GAMING", ["/nowhere"]), \
-                mock.patch.object(window.QProcess, "startDetached", lambda *words: started.append(words)):
+                mock.patch.object(window.QProcess, "startDetached", lambda *words: started.append(words) or (True, 123)):
             self.w.come(f"open={place}")
             self.assertIn("113 MB", said())
             self.assertEqual(self.pills(), ["Run it", "Run it with its folder", "Inspect this file"])
@@ -864,7 +864,7 @@ class TestWindow(unittest.TestCase):
             (place / name).write_bytes(data)
             self.w.come(f"open={place / name}")
             return self.page.words
-        with mock.patch.object(window.QProcess, "startDetached", lambda *words: started.append(words)), \
+        with mock.patch.object(window.QProcess, "startDetached", lambda *words: started.append(words) or (True, 123)), \
                 mock.patch.object(window, "PACKAGE", ["/usr/bin/env", sys.executable, str(FAKE), "package"]):
             said = come("GIMP-3.0-x86_64.AppImage", app)
             self.assertIn("keeps it up to date", said)
@@ -951,7 +951,7 @@ class TestWindow(unittest.TestCase):
         """Stand-ins for what runs programs. What would start is written into the list. slow: getting Windows support takes three seconds."""
         fake = [sys.executable, str(FAKE)]
         with mock.patch.object(window, "WINDOWS", [*fake, "windows", *slow]), mock.patch.object(window, "LINUX", [*fake, "linux"]), \
-                mock.patch.object(window, "GAMING", ["/nowhere"]), mock.patch.object(window.QProcess, "startDetached", lambda *words: started.append(words)):
+                mock.patch.object(window, "GAMING", ["/nowhere"]), mock.patch.object(window.QProcess, "startDetached", lambda *words: started.append(words) or (True, 123)):
             yield
 
     def known(self, side, key, **known):
@@ -969,6 +969,19 @@ class TestWindow(unittest.TestCase):
         """Pick a file or a folder in the hub, and wait until the hub has read it."""
         self.w.pick(path)
         self.until(lambda: not self.w.looking, 30)
+
+    def test_hub_reports_a_launcher_that_never_started(self):
+        path = self.program("Hub/Downloads/ZonaSetup64[WMgsQ].exe")
+        key = window.windows_file.key(path)
+        with self.hub([]), mock.patch.object(window.support, "ready", READY), mock.patch.object(
+                window.QProcess, "startDetached", side_effect=[(False, 0), (True, 123)]) as launch:
+            self.w.hub_run("windows", key, "Zona", ["open", "--key", key, path])
+            self.assertNotIn(("windows", key), self.w.picked)
+            self.assertEqual(self.w.notice.words, "Zona could not start")
+            self.w.notice.pill.click()
+            self.assertIn(("windows", key), self.w.picked)
+            self.assertEqual(launch.call_count, 2)
+            self.assertEqual(launch.call_args.args[1][-4:], ["open", "--key", key, path])
 
     def test_hub_starts_what_is_picked(self):
         """A program that is picked starts without a question, after Windows support if that is missing, and its line says what its start says."""
